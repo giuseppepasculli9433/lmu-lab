@@ -214,7 +214,7 @@ export class Hub extends DurableObject {
     try {
       if (p === "/ws/agent") return this.wsAgent(req, url);
       if (p === "/ws/view") return await this.wsView(req, url);
-      if (p === "/api/status") return json({ setup: this.isSetup(), team: this.meta("team") || "", version: VERSION });
+      if (p === "/api/status") return json({ setup: this.isSetup(), team: this.meta("team") || "", version: VERSION, codeSet: !!this.env.SETUP_CODE });
       if (p === "/api/setup" && m === "POST") return await this.setup(req);
       if (p === "/api/login" && m === "POST") return await this.login(req);
 
@@ -330,8 +330,9 @@ export class Hub extends DurableObject {
     if (this.isSetup()) return fail(409, "Il server è già configurato.");
     const b = await req.json();
     const code = this.env.SETUP_CODE;
-    if (!code || !timingSafeEqual(String(b.code || "").trim().toUpperCase(), String(code).toUpperCase()))
-      return fail(403, "Codice di attivazione errato. Lo trovi nella finestra di pubblicazione sul PC.");
+    if (!code) return fail(403, "Su Cloudflare manca il segreto SETUP_CODE. Aggiungilo nel Worker: Settings, Variables and Secrets, tipo Secret (non nelle impostazioni di Build).");
+    if (!timingSafeEqual(String(b.code || "").trim().toUpperCase(), String(code).trim().toUpperCase()))
+      return fail(403, "Codice di attivazione errato: deve essere uguale al segreto SETUP_CODE del Worker su Cloudflare.");
     const name = cleanName(b.name);
     if (!name) return fail(400, "Scrivi il tuo nome.");
     if (!/^\d{4,8}$/.test(String(b.pin || ""))) return fail(400, "Il PIN deve avere da 4 a 8 cifre.");

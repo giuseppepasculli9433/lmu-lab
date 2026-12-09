@@ -5,6 +5,7 @@
   "main": "src/index.js",
   "compatibility_date": "2025-11-01",
   "workers_dev": true,
+  "keep_vars": true, // non cancellare le variabili messe dalla dashboard di Cloudflare
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
