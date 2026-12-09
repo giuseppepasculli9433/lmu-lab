@@ -330,8 +330,8 @@ export class Hub extends DurableObject {
     if (this.isSetup()) return fail(409, "Il server è già configurato.");
     const b = await req.json();
     const code = this.env.SETUP_CODE;
-    if (!code) return fail(403, "Su Cloudflare manca il segreto SETUP_CODE. Aggiungilo nel Worker: Settings, Variables and Secrets, tipo Secret (non nelle impostazioni di Build).");
-    if (!timingSafeEqual(String(b.code || "").trim().toUpperCase(), String(code).trim().toUpperCase()))
+    // il codice è facoltativo: senza SETUP_CODE la squadra la crea chi arriva per primo
+    if (code && !timingSafeEqual(String(b.code || "").trim().toUpperCase(), String(code).trim().toUpperCase()))
       return fail(403, "Codice di attivazione errato: deve essere uguale al segreto SETUP_CODE del Worker su Cloudflare.");
     const name = cleanName(b.name);
     if (!name) return fail(400, "Scrivi il tuo nome.");

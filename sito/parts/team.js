@@ -29,8 +29,9 @@ function tmDraw(){
   let h = '';
   const note = (TM.msg ? '<p class="tmm bad" role="alert">' + esc(TM.msg) + '</p>' : '') + (TM.ok ? '<p class="tmm good" role="status">' + esc(TM.ok) + '</p>' : '');
   if (!TM.st.setup){
-    h = '<span class="lb">Crea la squadra</span><p class="note" style="margin:0">Il codice di attivazione è il segreto SETUP_CODE che hai messo su Cloudflare. Serve una volta sola: chi crea la squadra ne è l\'amministratore.</p>' +
-      '<form class="tmf" id="tmSetup"><label class="fl">Codice di attivazione<input name="code" required autocomplete="off" autocapitalize="characters"></label>' +
+    const cs = TM.st.codeSet;
+    h = '<span class="lb">Crea la squadra</span><p class="note" style="margin:0">' + (cs ? 'Il codice di attivazione è il segreto SETUP_CODE che hai messo su Cloudflare. Serve una volta sola: chi crea la squadra ne è l\'amministratore.' : 'Chi crea la squadra ne diventa l\'amministratore.') + '</p>' +
+      '<form class="tmf" id="tmSetup">' + (cs ? '<label class="fl">Codice di attivazione<input name="code" required autocomplete="off" autocapitalize="characters"></label>' : '') +
       '<label class="fl">Nome della squadra<input name="team" required maxlength="32" autocomplete="organization"></label>' +
       '<label class="fl">Il tuo nome<input name="name" required maxlength="32" autocomplete="name"></label>' +
       '<label class="fl">PIN, da 4 a 8 cifre<input name="pin" required type="password" inputmode="numeric" pattern="[0-9]{4,8}" autocomplete="new-password"></label>' +
