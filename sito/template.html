@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<script>try{if(localStorage.getItem("lmulab.lang")==="en"){document.documentElement.classList.add("tr");document.documentElement.lang="en"}}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LMU Lab</title>
+<meta name="claude:search" content="LMU Lab è una piattaforma di telemetria e ingegneria di gara per Le Mans Ultimate, per telefono, tablet e PC, in italiano e in inglese. Dashboard compatte con delta, classifiche, mappa, telemetria, radio, gomme, danni sulla sagoma dell'auto usata, energia e motore; volante 3D con display, pedali e classifica; mappa 3D delle traiettorie; analisi dei giri con i micro errori di gas e freno; strategia box, squadra e catalogo di circuiti e auto. Grafica nera da muretto box, simile a MoTeC.">
+<style>
+/* VOICE work: a race engineer's timing screen, readable from the seat at a glance, calm and exact
+   IDEA the broadcast timing tower and pit-wall monitor: black glass, white figures, colour only where it means something
+   PICTURE every tab is one full-screen dashboard; the driver tab is a giant delta and lap time
+   COLOUR pure black ground, graphite tiles, white ink; green, yellow, red, purple for timing; one colour per car class
+   TYPE Barlow Condensed for every figure and title, Inter for text, JetBrains Mono for tables of times
+   LAYOUT section tabs under the header; each tab fills the screen on PC, tablet and phone with little or no scrolling */
+/*__FONTS__*/
+:root{color-scheme:dark;--tbh0:54px;--bg:#000;--t1:#111214;--t2:#1B1C20;--t3:#27282E;--ln:#2C2D33;--ink:#fff;--ink2:#C9CED6;--ink3:#9AA1AB;--grn:#30D158;--yel:#FFD60A;--red:#FF453A;--pur:#BF5AF2;--blu:#0A84FF;--org:#FF9F0A;--cyn:#64D2FF;--hdr:56px;--tbh:54px;--bnh:0px;--pad:24px;--av:calc(100svh - var(--hdr) - var(--tbh) - var(--bnh) - var(--pad) - env(safe-area-inset-top,0px))}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.m{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.big{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:.9;font-variant-numeric:tabular-nums;white-space:nowrap}
+button,select,input{font:inherit;color:inherit}
+a{color:var(--cyn)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.k{color:var(--ink3)}
+.view,.tab{display:none}.view.on,.tab.on{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hd{position:sticky;top:0;z-index:50;height:calc(var(--hdr) + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));display:flex;align-items:center;gap:20px;background:#000;border-bottom:1px solid var(--t2)}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font:700 28px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.brand svg{width:32px;height:32px;flex:none}
+.nav{display:flex;gap:2px}
+.nav a{padding:9px 13px;border-radius:999px;color:var(--ink2);text-decoration:none;font-weight:600;font-size:16px;white-space:nowrap}
+.nav a:hover{color:#fff}
+.nav a[aria-current=page]{color:#000;background:#fff}
+.race{margin-left:auto;display:flex;align-items:center;gap:10px;font:600 20px/1 "Barlow Condensed",sans-serif;white-space:nowrap;color:var(--ink2)}
+.race b{color:#fff;font-size:22px}
+.race .m{color:#fff;font-size:17px}
+.fdot{width:12px;height:12px;border-radius:50%;background:var(--grn);flex:none}
+.conn{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 15px;border-radius:999px;background:var(--t2);color:#fff;text-decoration:none;font-size:15px;font-weight:600;white-space:nowrap}
+.conn i{width:9px;height:9px;border-radius:50%;background:var(--org)}
+.conn b{font-weight:inherit}.conn em{font-style:normal}
+.lng{flex:none;min-height:40px;min-width:46px;padding:0 12px;border-radius:999px;border:0;background:var(--t2);color:#fff;font:700 15px/1 Inter,sans-serif;cursor:pointer}
+html.tr body{visibility:hidden;animation:trs 0s 1.2s forwards}@keyframes trs{to{visibility:visible}}
+html[lang=en] #m3l summary::after{content:"Show"}html[lang=en] #m3l[open] summary::after{content:"Hide"}
+.conn[aria-current=page]{background:#fff;color:#000}
+.sub{position:sticky;top:calc(var(--hdr) + env(safe-area-inset-top,0px));z-index:40;background:#000;border-bottom:1px solid var(--t2)}
+.subin{max-width:1640px;margin:0 auto;min-height:var(--tbh0);display:flex;align-items:center;gap:10px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.tabsx{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;scroll-snap-type:x proximity}
+.tabsx::-webkit-scrollbar{display:none}
+.tabsx a{flex:none;display:inline-flex;align-items:center;height:40px;padding:0 18px;border-radius:999px;color:var(--ink2);text-decoration:none;font-weight:600;font-size:17px;background:var(--t1);scroll-snap-align:start;white-space:nowrap}
+.tabsx a[aria-selected=true]{background:#fff;color:#000}
+.tabsx .t2{display:none}
+.tabsx .stt{font:700 24px/1 "Barlow Condensed",sans-serif;color:#fff}
+.subx{flex:none;display:flex;gap:8px;align-items:center}
+.wrap{max-width:1640px;margin:0 auto;padding:10px max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px))}
+.bnav{display:none}
+.conn span{display:none}
+@media (min-width:1500px),(min-width:820px) and (max-width:959px){.conn span{display:inline}}
+@media (min-width:1280px) and (max-width:1439px){#hTrk{display:none}}
+@media (min-width:960px) and (max-width:1279px){.hd{gap:10px}.brand{font-size:26px}.nav a{padding:8px 9px;font-size:15px}#hTrk,.hq3{display:none}.conn{padding:0 12px}.nav .n2{display:none}}
+@media (max-width:959px){:root{--bnh:calc(66px + env(safe-area-inset-bottom,0px))}.nav{display:none}body{padding-bottom:var(--bnh)}
+.bnav{position:fixed;z-index:50;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:rgba(10,10,12,.97);border-top:1px solid var(--t2);padding:0 max(2px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(2px,env(safe-area-inset-left,0px))}}
+@media (min-width:700px) and (max-width:959px){.bnav{grid-template-columns:repeat(7,minmax(0,124px));justify-content:center}}
+@media (max-width:420px){.bnav a,.bnav button{font-size:14px;letter-spacing:-.1px}.bnav svg{width:24px;height:24px}}
+@media (max-width:340px){.bnav a,.bnav button{font-size:12.5px}.bnav svg{width:22px;height:22px}}
+@media (max-height:760px) and (min-width:600px){:root{--hdr:52px;--tbh0:52px;--pad:24px}.subin{gap:10px}.tabsx a{height:38px;font-size:16px}.subx .btn,.subx .tgl{min-height:38px}.wrap{padding-top:10px;padding-bottom:12px}.tl{padding:12px 14px;gap:8px}.brand{font-size:24px}.brand svg{width:28px;height:28px}}
+@media (max-width:599px){#fsBtn,#wlBtn{display:none}}
+@media (max-width:599px){:root{--tbh0:56px}.subin{padding-top:8px;padding-bottom:8px}.tabsx{display:grid;grid-template-columns:repeat(var(--tc,3),minmax(0,1fr));gap:6px;overflow:visible}.tabsx a{height:40px;padding:0 6px;justify-content:center;font-size:15px;overflow:hidden;text-overflow:ellipsis}.tabsx .t1{display:none}.tabsx .t2{display:inline}}
+@media (max-width:560px){:root{--hdr:56px}#hTrk,.conn{display:none}.brand{font-size:25px}.race b{font-size:20px}}
+@media (max-width:420px){.hq3{display:none}}
+.bnav a,.bnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;color:#8E8E93;text-decoration:none;font:600 15px/1 "Barlow Condensed",sans-serif;background:none;border:0;padding:0;cursor:pointer}
+.bnav a[aria-current=page],.bnav button.on{color:#fff}
+.bnav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.sheet{position:fixed;inset:0;z-index:70}
+.shbg{position:absolute;inset:0;background:rgba(0,0,0,.7)}
+.shc{position:absolute;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:#141518;border-radius:22px 22px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;animation:shup .22s ease-out}
+@keyframes shup{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.shh{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
+.shh b{font:700 26px/1 "Barlow Condensed",sans-serif}
+.shc a{display:grid;grid-template-columns:32px minmax(0,1fr);gap:1px 14px;align-items:center;padding:14px 16px;border-radius:16px;background:var(--t2);color:#fff;text-decoration:none;font-weight:600;font-size:18px}
+.shc a svg{grid-row:1/3;width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.shc a small{color:var(--ink3);font-weight:400;font-size:15px}
+.shc a[aria-current=page]{box-shadow:inset 0 0 0 2px #fff}
+.ib{width:44px;height:44px;border-radius:12px;border:0;background:var(--t2);cursor:pointer;display:grid;place-items:center;color:#fff}
+.ib svg{width:18px;height:18px;fill:currentColor}
+.tl{background:var(--t1);border-radius:18px;padding:clamp(12px,1.05vw,18px);display:flex;flex-direction:column;gap:8px;min-height:0}
+.lb{font-size:16px;font-weight:600;color:var(--ink2)}
+.lb2{font-size:15px;color:var(--ink3)}
+.row{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.sb{justify-content:space-between}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--t2);cursor:pointer;font-weight:600;font-size:16px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;color:#fff}
+.chip[aria-pressed=true]{background:#fff;color:#000}
+.chip i{width:11px;height:11px;border-radius:3px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button,.btn,.tgl{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--t2);cursor:pointer;font-weight:600;font-size:16px;white-space:nowrap;color:#fff}
+.seg button[aria-pressed=true],.tgl[aria-pressed=true]{background:#fff;color:#000}
+.lnk{font-size:15px;font-weight:600;color:#fff;text-decoration:none;white-space:nowrap;min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;background:var(--t2)}
+.tb{width:100%;border-collapse:collapse;font-size:17px}
+.tb th{font-weight:600;color:var(--ink3);text-align:left;padding:8px 10px;border-bottom:1px solid var(--ln);font-size:14px;white-space:nowrap;position:sticky;top:0;background:var(--t1);z-index:1}
+.tb td{padding:11px 10px;border-bottom:1px solid #1D1E22;vertical-align:middle}
+.tb .r{text-align:right;white-space:nowrap}
+.tb small{display:block;color:var(--ink3);font-size:14px;line-height:1.3}
+.tb tr.you td{background:var(--t3)}
+.tb tr.you td:first-child{box-shadow:inset 4px 0 0 #fff}
+.tb tr.tmc td:first-child{box-shadow:inset 4px 0 0 #6E737C}
+.tscroll{overflow:auto;flex:1;min-height:0}
+.ca{width:100%;max-width:0}
+.ca .cn,.ca small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px;vertical-align:0}
+.pur{color:var(--pur)}.grn{color:var(--grn)}.yel{color:var(--yel)}.cyn{color:var(--cyn)}.red{color:var(--red)}
+.lA{color:var(--cyn);font-weight:600}.lB{color:var(--org);font-weight:600}
+.pitb{color:var(--org);font-weight:700;font-family:Inter,sans-serif}
+.hbar{height:10px;border-radius:5px;background:var(--t3);overflow:hidden}
+.hbar i{display:block;height:100%;width:0;border-radius:5px}
+.kv{margin:0;display:grid;gap:2px}
+.kv div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid #1D1E22;padding:8px 0}
+.kv dt{color:var(--ink3);font-size:16px}
+.kv dd{margin:0;font-weight:600;white-space:nowrap;text-align:right;font-size:17px}
+.bx{padding:12px 14px;border-radius:14px;background:var(--t2);font-size:16px;color:var(--ink2);line-height:1.45}
+.bx b{color:#fff}
+.fl{display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--ink3)}
+.fl select,.fl input{height:48px;border-radius:12px;border:1px solid var(--ln);background:var(--t2);color:#fff;padding:0 14px;font-size:17px;width:100%}
+.note{font-size:15px;color:var(--ink3);margin:12px 0 0;max-width:90ch}
+.vh{display:none}
+@media (max-width:699px){.hm{display:none}}
+@container (max-width:560px){.hq{display:none}}
+@container (max-width:440px){.hq2{display:none}}
+.cvg{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,300px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:6px 14px;align-items:center;height:100%}
+.cvg .csv{grid-column:2;grid-row:1/3;align-self:stretch;min-height:0;display:flex;align-items:center;justify-content:center}
+.co0{grid-column:1;grid-row:1}.co1{grid-column:3;grid-row:1}.co2{grid-column:1;grid-row:2}.co3{grid-column:3;grid-row:2}
+.co0,.co2{text-align:right}
+.co .tn{font-size:15px;color:var(--ink3);white-space:nowrap}
+.co .tn b{color:#fff;font-weight:600}
+.co .tb2{font:700 clamp(38px,4vw,58px)/1 "Barlow Condensed",sans-serif}
+.co .t3{display:inline-grid;grid-template-columns:repeat(3,auto);gap:4px;margin:4px 0}
+.co .t3 i{font-style:normal;font:700 15px/1 "Barlow Condensed",sans-serif;padding:5px 6px;border-radius:6px;color:#000}
+.co .tk{font-size:15px;color:var(--ink2);line-height:1.45}
+.co .warn{color:#FF8A80;font-weight:700}
+.cvg.sm{grid-template-columns:minmax(0,1fr) minmax(80px,112px) minmax(0,1fr)}
+.cvg.sm .tb2{font-size:34px}
+.tv{display:block;width:100%;height:100%;max-height:100%;overflow:visible}
+.tv .bd{stroke:#4C4F57;stroke-width:2}
+.tv .cov{fill:#2B2D33}
+.tv .cab{fill:#303238;stroke:#4C4F57;stroke-width:1.5}
+.tv .gls{fill:#0B0C0E}
+.tv .fin{stroke:#5E626B;stroke-width:3}
+.tv .vent{fill:none;stroke:#141518;stroke-width:5;stroke-linecap:round}
+.tv .gl2{fill:none;stroke:rgba(255,255,255,.1);stroke-width:1.5;stroke-dasharray:5 6}
+.tv .tyo{fill:none;stroke:#000;stroke-width:2.5}
+.tv .tyo.fl{stroke:#FF453A;stroke-width:3.5;stroke-dasharray:7 4}
+.tv .num{font:800 19px Inter,sans-serif;fill:#000;text-anchor:middle;dominant-baseline:central}
+.tv .imp .ring{transform-box:fill-box;transform-origin:center;animation:ping 1.8s ease-out infinite}
+@keyframes ping{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.6);opacity:0}}
+@media (max-width:520px){.cvg{grid-template-columns:minmax(0,1fr) 108px minmax(0,1fr);gap:6px 8px}.co .tb2{font-size:34px}.co .tk,.co .tn{font-size:14px}}
+</style>
+<header class="hd">
+<a class="brand" href="#live" aria-label="LMU Lab"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="9" fill="#FF453A"/><path d="M6.5 20.5h5l3-9 4 11 3-6.5h4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="bt">LMU Lab</span></a>
+<nav class="nav" aria-label="Sezioni">
+<a href="#live" data-v="live">Live</a><a href="#auto" data-v="auto">Auto</a><a href="#traiettorie" data-v="traiettorie">Mappa 3D</a><a href="#volante" data-v="volante">Volante</a><a href="#analisi" data-v="analisi">Analisi</a><a href="#strategia" data-v="strategia">Strategia</a><a href="#squadra" data-v="squadra">Squadra</a><a href="#circuiti" data-v="circuiti">Circuiti<span class="n2"> e auto</span></a>
+</nav>
+<div class="race" aria-label="Stato della gara"><i class="fdot" id="hFlag"></i><span id="hTrk">–</span><b id="hPos">–</b><span class="m" id="hLeft">–</span></div>
+<a class="conn" href="#collega" data-v="collega"><i></i><span>Dati simulati ·</span><b class="ct">Collega<em class="c2"> il PC</em></b></a>
+<button type="button" class="lng" id="lngBtn" aria-label="English" lang="en">EN</button>
+</header>
+<div class="sub"><div class="subin"><div class="tabsx" id="tabsx" role="tablist" aria-label="Schede"></div><div class="subx" id="subx"><button type="button" class="tgl" id="wlBtn" aria-pressed="false" hidden>Schermo acceso</button><button type="button" class="btn" id="fsBtn" hidden>Schermo intero</button></div></div></div>
+<main class="wrap">
+
+<section class="view" id="v-live" aria-label="Live">
+<style>
+.pil{display:grid;gap:10px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"dl ps en st" "dl dr ty st";height:max(var(--av),380px)}
+@media (min-width:1024px) and (max-width:1279px){.pil{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"dl ps en" "st dr ty"}}
+.pil>.tl{container-type:inline-size;overflow:hidden}
+@media (min-width:600px){.pil>.tl{container-type:size}}
+.t-dl{grid-area:dl}
+.dlw{display:flex;flex-direction:column;justify-content:space-between;flex:1;gap:16px;min-height:0}
+.dlm,.dls{display:flex;flex-direction:column;gap:16px}
+.dtr{flex:1;min-height:70px;position:relative}.dtr svg{position:absolute;inset:0;width:100%;height:100%}
+@container (min-width:700px){.t-dl .dlw{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:28px}.t-dl .dl{font-size:18cqi}.t-dl .dtr{grid-column:1/-1;min-height:90px}.t-dl .dl.l6{font-size:17cqi}.t-dl .times b{font-size:4cqi}.t-dl .sec b{font-size:3.6cqi}}.t-ps{grid-area:ps}.t-en{grid-area:en}.t-dr{grid-area:dr}.t-ty{grid-area:ty}.t-st{grid-area:st}
+.pst{flex:1;overflow:hidden}.pst li{min-height:32px}
+.dl{font-size:clamp(44px,min(30cqi,26cqh),210px);letter-spacing:-.02em}
+.dl.l6{font-size:clamp(56px,29cqi,230px)}
+.dst{font-size:18px;font-weight:700;color:var(--ink3)}
+.dst.f{color:var(--grn)}.dst.s{color:var(--red)}
+.dl.f{color:var(--grn)}.dl.s{color:var(--red)}
+.db{position:relative;height:14px;border-radius:7px;background:var(--t3);overflow:hidden}
+.db i{position:absolute;top:0;bottom:0;left:50%;width:0}
+.db u{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1px;background:#fff}
+.times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.times>div,.sec,.gp2>div,.tq,.k4 .tl,.kpi,.cread div,.gtx div{min-width:0;overflow:hidden}
+.times b{display:block;font-size:clamp(20px,min(8.2cqi,7.5cqh),64px);margin-top:2px}
+.secs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sec{background:var(--t2);border-radius:14px;padding:8px 12px;border-top:5px solid var(--t3)}
+.sec.pur{border-top-color:var(--pur)}.sec.grn{border-top-color:var(--grn)}.sec.yel{border-top-color:var(--yel)}
+.sec span{font-size:15px;color:var(--ink3)}
+.sec b{display:block;font-size:clamp(18px,min(7.5cqi,6.5cqh),46px)}
+.sec.old b{color:var(--ink3)}
+.bign{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pp{font-size:clamp(44px,min(34cqi,30cqh),150px)}
+.ee{font-size:clamp(40px,min(30cqi,32cqh),140px)}
+.el{font-size:clamp(22px,min(12cqi,13cqh),58px);color:var(--ink2)}
+.ebx{font-size:18px;font-weight:600;line-height:1.35}
+.psr{display:flex;flex-direction:column;flex:1;gap:10px}
+.gp2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+.gp2 div{background:var(--t2);border-radius:14px;padding:8px 12px}
+.gp2 b{display:block;font-size:clamp(20px,min(10cqi,10.5cqh),46px)}
+.gp2 small{display:block;color:var(--ink3);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr2{display:flex;align-items:flex-end;gap:16px}
+.gg{font-size:clamp(48px,min(38cqi,42cqh),170px)}
+.ss{font-size:clamp(32px,min(21cqi,24cqh),100px)}
+.ped{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;margin-top:auto}
+.ped .hbar{height:16px;border-radius:8px}
+.rpm{display:flex;align-items:center;gap:10px}
+.rb{flex:1;height:14px;border-radius:7px;background:var(--t3);overflow:hidden}
+.rb i{display:block;height:100%;background:linear-gradient(90deg,#30D158 0 72%,#FFD60A 72% 90%,#FF453A 90%);clip-path:inset(0 100% 0 0)}
+.tyq{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1}
+.tq{background:var(--t2);border-radius:14px;padding:8px 12px;display:flex;flex-direction:column;justify-content:center}
+.tq b{font-size:clamp(22px,min(13cqi,13cqh),62px)}
+.tq .tw::before{content:"· "}
+@media (max-width:1023px){.pil{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"dl dl" "ps st" "dr st" "en ty"}}
+@media (max-width:599px){.dtr{display:none}.pil{height:auto;grid-template-rows:auto;grid-template-areas:"dl dl" "ps ps" "dr dr" "st st" "en ty"}.t-dr .dr2{gap:12px}.t-dr .gg{font-size:64px}.t-dr .ss{font-size:44px}.pst{max-height:none}.psr{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px}.pp{font-size:68px}.gp2{margin-top:0;gap:8px}.gp2 div{padding:6px 10px}.gp2 b{font-size:26px}.tq{padding:6px 7px}.tq .lb2{font-size:14px}.tq .tw{display:block}.tq .tw::before{content:none}.t-ty .lnk{display:none}.t-en .gp2{display:none}.ebx{font-size:16px}}
+.full{height:max(var(--av),320px)}
+.stw{container-type:inline-size;display:flex;flex-direction:column;flex:1;min-height:0}
+.mapg{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) 380px;height:max(var(--av),380px)}
+.t-map .mbox{position:relative;flex:1;min-height:300px}
+.mbox svg{position:absolute;inset:0;width:100%;height:100%}
+.mcol{display:flex;flex-direction:column;gap:10px;min-height:0}
+.mcol .grow{flex:1;min-height:0;overflow:auto}
+.mo{fill:none;stroke:#2A2B31;stroke-width:14;stroke-linejoin:round;stroke-linecap:round}
+.ms{fill:none;stroke:#6E737C;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+.ms.y{stroke:#FFD60A;stroke-width:6}
+.mst{stroke:#fff;stroke-width:4}
+.mlab{font:700 15px Inter,sans-serif;fill:#9AA1AB}
+.mk circle{stroke:#000;stroke-width:2}
+.mk.you circle{fill:#fff;stroke:#000;stroke-width:3}
+.mk.tm circle{stroke:#fff;stroke-width:2.5}
+.mk text{font:800 13px Inter,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central}
+.mk.you text{fill:#000}
+.mk.pit{opacity:.3}
+.mleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15px;color:var(--ink2)}
+.mleg span{display:inline-flex;align-items:center;gap:6px}
+.mleg i{width:11px;height:11px;border-radius:50%}
+.flb{font-size:clamp(44px,5vw,64px)}
+.near{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.near li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:9px 12px;border-radius:12px;background:var(--t2)}
+.near li.me{background:#fff;color:#000}
+.near li.me small{color:#333}
+.near b{font-weight:600}
+.near small{grid-column:1;color:var(--ink3);font-size:14px}
+.near .g{grid-row:1/3;grid-column:2;font:700 24px/1 "Barlow Condensed",sans-serif}
+.dsp{display:flex;gap:6px}
+.dsp button{min-width:56px}
+.telg{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(300px,390px);grid-template-rows:minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"tr g" "in g";height:max(var(--av),380px)}
+.t-tr{grid-area:tr}.t-in{grid-area:in;container-type:inline-size}.t-g{grid-area:g}
+.trc{position:relative;flex:1;min-height:170px}
+.trc canvas{position:absolute;inset:0;width:100%;height:100%}
+.trx{display:flex;justify-content:space-between;font-size:14px;color:var(--ink3)}
+.tlg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:15px;color:var(--ink2)}
+.tlg i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.tin{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 32px;align-items:center;flex:1}
+.t-in .gg{font-size:clamp(64px,13cqi,130px)}
+.t-in .ss{font-size:clamp(44px,8cqi,84px)}
+@container (max-width:470px){.tin{grid-template-columns:minmax(0,1fr)}}
+.inp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 14px;align-items:center;align-content:center}
+.inp .hbar{height:22px;border-radius:11px}
+.inp b{font:700 26px/1 "Barlow Condensed",sans-serif;min-width:3.2ch;text-align:right}
+.steer{position:relative;height:22px;border-radius:11px;background:var(--t3);overflow:hidden}
+.steer i{position:absolute;top:0;bottom:0;left:50%;width:0;background:var(--cyn)}
+.steer u{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#fff}
+.gbx{position:relative;width:min(100%,320px);aspect-ratio:1/1;margin:0 auto}
+@media (min-width:1024px){.t-g{container-type:size}.gbx{width:min(100%,320px,52cqh)}}
+.gbx canvas{position:absolute;inset:0;width:100%;height:100%}
+.gtx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.gtx div{background:var(--t2);border-radius:12px;padding:8px 12px}
+.gtx .k{display:block;font-size:14px;color:var(--ink3);line-height:1.25}
+.gtx b{display:block;font:700 28px/1.1 "Barlow Condensed",sans-serif}
+.rl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;overflow:auto;flex:1;min-height:0}
+.rl li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding:12px 16px;border-radius:14px;background:var(--t2);border-left:5px solid var(--t3)}
+.rl li span{font-size:15px;color:var(--ink3);padding-top:3px}
+.rl li p{margin:0;font-size:clamp(18px,1.4vw,22px);line-height:1.4}
+.rl .box{border-left-color:var(--org)}.rl .good{border-left-color:var(--grn)}.rl .warn{border-left-color:var(--red)}.rl .flag{border-left-color:var(--yel)}.rl .info{border-left-color:var(--cyn)}
+.giri{display:grid;gap:10px;grid-template-rows:auto minmax(0,1fr);height:max(var(--av),340px)}
+.k4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.k4 .tl b{font-size:clamp(34px,3.6vw,56px)}
+@media (min-width:600px) and (max-width:1023px){.mcol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"fl nr" "sm nr"}.mcol>:nth-child(1){grid-area:fl}.mcol>:nth-child(2){grid-area:nr}.mcol>:nth-child(3){grid-area:sm}}
+@media (max-width:1023px){.mapg{grid-template-columns:minmax(0,1fr);height:auto}.t-map .mbox{flex:none;aspect-ratio:1/1;max-height:56svh}.telg{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(240px,1.3fr) auto;grid-template-areas:"tr tr" "in g";height:auto}}
+@media (max-width:599px){.telg{grid-template-columns:minmax(0,1fr);grid-template-areas:"tr" "in" "g";grid-template-rows:250px auto auto}.k4{grid-template-columns:1fr 1fr}.full{height:max(var(--av),420px)}}
+</style>
+<div class="tab" data-t="pilota">
+<div class="pil">
+<article class="tl t-dl" aria-label="Delta e tempi">
+<div class="row sb"><span class="lb" id="cName">Delta sul tuo giro migliore</span><span class="dst" id="dState"></span></div>
+<div class="dlw"><div class="dlm"><div class="big dl" id="dVal">–</div>
+<div class="db"><i id="dBar"></i><u></u></div></div>
+<div class="dtr" id="dTr" aria-hidden="true"><svg></svg></div>
+<div class="dls"><div class="times"><div><span class="lb2">Giro in corso</span><b class="big" id="tCur">–</b></div><div><span class="lb2">Ultimo</span><b class="big" id="tLast">–</b></div><div><span class="lb2">Migliore</span><b class="big" id="tBest">–</b></div></div>
+<div class="secs" id="secs"></div></div></div>
+</article>
+<article class="tl t-ps" aria-label="Posizione"><div class="row sb"><span class="lb">Posizione di classe</span><span class="lb2" id="pCls"></span></div><div class="psr"><div class="bign"><b class="big pp" id="pPos">–</b></div>
+<div class="gp2"><div><span class="lb2">Davanti</span><b class="big" id="pAh">–</b><small id="pAhN"></small></div><div><span class="lb2">Dietro</span><b class="big" id="pBh">–</b><small id="pBhN"></small></div></div></div></article>
+<article class="tl t-en" aria-label="Energia"><span class="lb" id="eLbl">Energia virtuale</span><div class="bign"><b class="big ee" id="eBig">–</b><b class="big el" id="eLaps">–</b></div><div class="hbar"><i id="eBar"></i></div><div class="ebx" id="eBox2"></div>
+<div class="gp2"><div><span class="lb2">Consumo al giro</span><b class="big" id="eCons">–</b></div><div><span class="lb2">Soste da fare</span><b class="big" id="eStops">–</b></div></div></article>
+<article class="tl t-dr" aria-label="Guida"><span class="lb">Guida</span><div class="dr2"><div><b class="big gg" id="gG">–</b><span class="lb2">marcia</span></div><div><b class="big ss" id="gS">–</b><span class="lb2">km/h</span></div></div>
+<div class="ped"><span class="lb2">Gas</span><div class="hbar"><i id="pT" style="background:var(--grn)"></i></div><span class="lb2">Freno</span><div class="hbar"><i id="pB" style="background:var(--red)"></i></div></div>
+<div class="rpm"><div class="rb"><i id="rB"></i></div><span class="lb2 m" id="rV"></span></div></article>
+<article class="tl t-st" aria-label="Classifica di classe"><div class="row sb"><span class="lb" id="pStT">Classifica di classe</span><a class="lnk" href="#live-classifica">Tutta</a></div><ul class="vstand pst" id="pStand"></ul></article>
+<article class="tl t-ty" aria-label="Gomme"><div class="row sb"><span class="lb">Gomme</span><a class="lnk" href="#auto-gomme">Dettagli</a></div><div class="tyq" id="tyQ"></div><div class="lb2" id="tyD"></div></article>
+</div>
+</div>
+<div class="tab" data-t="classifica">
+<article class="tl full" aria-label="Classifica"><div class="row sb"><div class="chips" id="sChips"></div><span class="lb2" id="sInfo"></span></div>
+<div class="stw"><div class="tscroll"><table class="tb" id="sT"><thead><tr><th>Pos</th><th>Auto</th><th class="r">Distacco</th><th class="r hq">Interv.</th><th class="r hq">Ultimo giro</th><th class="r hq2">Soste</th></tr></thead><tbody></tbody></table></div></div></article>
+</div>
+<div class="tab" data-t="mappa">
+<div class="mapg">
+<article class="tl t-map" aria-label="Mappa del circuito"><div class="row sb"><span class="lb" id="mapInfo"></span><div class="mleg" id="mLeg"></div></div><div class="mbox" id="mBox"><svg id="mSvg" role="img" aria-label="Mappa del circuito con la posizione delle auto"></svg></div></article>
+<div class="mcol">
+<article class="tl" aria-label="Bandiera"><span class="lb">Bandiera</span><b class="big flb" id="mFlag">Verde</b><span class="lb2" id="mFlagT"></span></article>
+<article class="tl grow" aria-label="Vicino a te in pista"><span class="lb">Vicino a te in pista</span><ol class="near" id="mNear"></ol></article>
+<article class="tl" aria-label="Simulazione"><label class="fl">Circuito della simulazione<select id="trkSel"></select></label><div class="row"><span class="lb2">Velocità</span><div class="dsp" role="group" aria-label="Velocità della simulazione"><button type="button" class="btn" data-x="1">1×</button><button type="button" class="btn" data-x="2">2×</button><button type="button" class="btn" data-x="5">5×</button></div></div></article>
+</div>
+</div>
+</div>
+<div class="tab" data-t="telemetria">
+<div class="telg">
+<article class="tl t-tr" aria-label="Telemetria degli ultimi 20 secondi"><div class="row sb"><span class="lb">Ultimi 20 secondi</span><div class="tlg"><span><i style="background:#fff"></i>Velocità</span><span><i style="background:#30D158"></i>Gas</span><span><i style="background:#FF453A"></i>Freno</span><span><i style="background:#64D2FF"></i>Sterzo</span></div></div><div class="trc" id="trBox"><canvas id="trCv" aria-label="Velocità, gas, freno e sterzo degli ultimi 20 secondi"></canvas></div><div class="trx"><span>20 secondi fa</span><span>adesso</span></div></article>
+<article class="tl t-in" aria-label="Comandi"><span class="lb">Comandi adesso</span><div class="tin">
+<div class="dr2"><div><b class="big gg" id="iG">–</b><span class="lb2">marcia</span></div><div><b class="big ss" id="iV">–</b><span class="lb2">km/h</span></div></div>
+<div class="inp">
+<span class="lb2">Gas</span><div class="hbar"><i id="iT" style="background:var(--grn)"></i></div><b id="iTv">–</b>
+<span class="lb2">Freno</span><div class="hbar"><i id="iB" style="background:var(--red)"></i></div><b id="iBv">–</b>
+<span class="lb2">Sterzo</span><div class="steer"><i id="iS"></i><u></u></div><b id="iSv">–</b>
+</div></div></article>
+<article class="tl t-g" aria-label="Forze G"><span class="lb">Forze G</span><div class="gbx" id="gBox"><canvas id="gCv" aria-label="Cerchio delle forze G"></canvas></div><div class="gtx" id="gTxt"></div></article>
+</div>
+</div>
+<div class="tab" data-t="radio">
+<article class="tl full" aria-label="Radio ingegnere"><div class="row sb"><span class="lb">Messaggi dell'ingegnere</span><button type="button" class="tgl" id="vBtn" aria-pressed="false">Voce</button></div><ol class="rl" id="rL"></ol></article>
+</div>
+<div class="tab" data-t="giri">
+<div class="giri">
+<div class="k4" id="lpK"></div>
+<article class="tl" aria-label="Giri della tua auto"><div class="row sb"><span class="lb" id="lpTitle">Giri della tua auto</span><span class="lb2" id="lpSum"></span></div>
+<div class="tscroll"><table class="tb" id="lT"><thead><tr><th>Giro</th><th class="hm">Pilota</th><th class="r">Tempo</th><th class="r">Δ migliore</th><th class="r hm">S1</th><th class="r hm">S2</th><th class="r hm">S3</th><th class="r" id="lTE">Energia</th><th>Note</th></tr></thead><tbody></tbody></table></div></article>
+</div>
+</div>
+</section>
+
+<section class="view" id="v-auto" aria-label="Auto">
+<style>
+.ausel{margin-bottom:12px}
+.aug{display:grid;gap:10px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);height:max(calc(var(--av) - 56px),330px)}
+.aucol{display:flex;flex-direction:column;gap:10px;min-height:0}
+.aucol .grow{flex:1;min-height:0;overflow:auto}
+.carw{flex:1;min-height:0}
+.dstat{font-size:15px;font-weight:700;padding:6px 14px;border-radius:999px;white-space:nowrap}
+.dstat.ok{background:#0F2E19;color:#8EF0A8}.dstat.lt{background:#3A2A06;color:#FFD580}.dstat.hv{background:#3B1212;color:#FF9C94}
+.auleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--ink3)}
+.auleg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.dintn{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.dintn b{font:700 clamp(56px,6vw,96px)/1 "Barlow Condensed",sans-serif}
+.dint .hbar{margin:6px 0 4px}
+.dkv dd{white-space:normal;max-width:62%;line-height:1.35}
+.warn2{color:#FF8A80;font-weight:700}
+.imps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.imps li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:10px 12px;border-radius:12px;background:var(--t2);font-size:16px}
+.imps li span{color:var(--ink3);font-size:14px;padding-top:2px}
+.imps p{margin:0}
+.bigt>b{font:700 clamp(52px,5.4vw,88px)/1 "Barlow Condensed",sans-serif}
+.eng2{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));height:max(calc(var(--av) - 56px),330px)}
+.ringw{display:flex;gap:18px;justify-content:center;align-items:center;flex:1;flex-wrap:wrap}
+.ring{position:relative;width:clamp(110px,min(14vw,24svh),210px);aspect-ratio:1/1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:11}
+.ring .bg{stroke:var(--t3)}
+.ring .fg{stroke:#fff;stroke-linecap:round;stroke-dasharray:314.16;transition:stroke-dashoffset .5s}
+.ring .fg.cy{stroke:var(--cyn)}
+.rv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.rv b{font:700 clamp(40px,4vw,60px)/1 "Barlow Condensed",sans-serif}
+.rv span{font-size:15px;color:var(--ink3);line-height:1.15;max-width:110px}
+.mot{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.mrow{display:flex;justify-content:space-between;gap:10px;font-size:17px;margin-top:8px}
+.mrow span{color:var(--ink2)}
+.mrow b{font-size:18px}
+.mot .hbar{margin-top:6px}
+.sub2{font-size:24px;margin:18px 0 0}
+.bbias{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px}
+.bbias b{font:700 40px/1 "Barlow Condensed",sans-serif}
+.erow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;margin-top:8px;font-size:17px}
+.elg{display:grid;gap:0 28px}
+@container (min-width:560px){.elg{grid-template-columns:1fr 1fr}}
+.mot>.tl{container-type:inline-size}
+.erow .ev{color:var(--ink3);white-space:nowrap}
+.erow .ev b{color:#fff;font-size:20px}
+.pips{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}
+.pips i{height:8px;border-radius:3px;background:var(--t3)}
+.pips i.on{background:#fff}
+.tvs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.tvc{background:var(--t2);border-radius:16px;padding:16px 12px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.tvc svg{width:100%;max-width:120px;height:auto;margin-bottom:10px}
+.tvc b{font:700 26px/1.1 "Barlow Condensed",sans-serif}
+.tvc span{font-size:15px;color:var(--ink3)}
+@media (min-width:600px) and (max-width:1023px){.aucol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}.aucol>.tl{max-height:none!important}.cvg{grid-template-columns:minmax(0,1fr) minmax(130px,250px) minmax(0,1fr)}}
+@media (max-width:1023px){.aug{grid-template-columns:minmax(0,1fr);height:auto}.carw{min-height:420px}.eng2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto}.eng2>:first-child{grid-column:1/-1}}
+@media (max-width:699px){.mot{grid-template-columns:minmax(0,1fr)}.eng2{grid-template-columns:minmax(0,1fr)}.carw{min-height:0}}
+@media (max-width:599px){.tvs{grid-template-columns:repeat(5,minmax(124px,1fr));overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.tvc{scroll-snap-align:start}}
+</style>
+<div class="chips ausel" id="auSel" role="group" aria-label="Auto della squadra"></div>
+<div class="tab" data-t="gomme">
+<div class="aug">
+<article class="tl" aria-label="Gomme viste dall'alto"><div class="row sb"><span class="lb" id="auSub"></span><span class="lb2" id="auCmp"></span></div><div class="carw" id="auCar"></div>
+<div class="auleg"><span><i style="background:#64A8FF"></i>fredda</span><span><i style="background:#30D158"></i>nella finestra</span><span><i style="background:#FFD60A"></i>calda</span><span><i style="background:#FF453A"></i>troppo calda</span><span>Gradi: esterno, centro, interno</span></div></article>
+<div class="aucol">
+<article class="tl bigt" aria-label="Gomma rimasta"><span class="lb">Gomma rimasta, media</span><b id="tyAvg">–</b><span class="lb2" id="tyAge"></span></article>
+<article class="tl grow" aria-label="Freni"><span class="lb">Freni e sospensioni</span><div id="auBr"></div></article>
+</div>
+</div>
+</div>
+<div class="tab" data-t="danni">
+<div class="aug">
+<article class="tl" aria-label="Danni visti dall'alto"><div class="row sb"><span class="lb">Vista dall'alto</span><span class="dstat ok" id="auStat">Nessun danno</span></div><div class="carw" id="dmCar"></div>
+<div class="auleg"><span><i style="background:#FF9F0A"></i>danno leggero</span><span><i style="background:#FF453A"></i>danno pesante</span><span><i style="background:#FF453A;border-radius:50%"></i>ultimo urto</span><span>Le 8 zone di carrozzeria di LMU</span></div></article>
+<div class="aucol">
+<article class="tl grow" aria-label="Stato dei danni"><div id="auDmg"></div></article>
+<article class="tl" aria-label="Contatti in gara" style="max-height:40%;overflow:auto"><span class="lb">Contatti in gara</span><ol class="imps" id="auImp"></ol></article>
+</div>
+</div>
+</div>
+<div class="tab" data-t="energia">
+<div class="eng2">
+<article class="tl" aria-label="Energia e carburante"><div class="row sb"><span class="lb">Serbatoio</span><span class="lb2" id="aStint"></span></div><div class="ringw">
+<div class="ring"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" id="aRE" cx="60" cy="60" r="50"/></svg><div class="rv"><b id="aVE">–</b><span id="aLE">Energia virtuale</span></div></div>
+<div class="ring"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg cy" id="aRF" cx="60" cy="60" r="50"/></svg><div class="rv"><b id="aVF">–</b><span id="aLF">Carburante</span></div></div>
+</div></article>
+<article class="tl" aria-label="Consumi"><span class="lb">Consumi e sosta</span><dl class="kv" id="aKv"></dl></article>
+<article class="tl bigt" aria-label="Prossima sosta"><span class="lb">Prossima sosta</span><b id="aBox">–</b><div class="bx" id="aNext"></div></article>
+</div>
+</div>
+<div class="tab" data-t="motore">
+<div class="mot">
+<article class="tl" aria-label="Motore e ibrido"><span class="lb">Motore e ibrido</span><div id="auEng"></div></article>
+<article class="tl" aria-label="Elettronica"><span class="lb">Elettronica e assetto</span><div id="auEl"></div></article>
+</div>
+</div>
+</section>
+
+<section class="view" id="v-traiettorie" aria-label="Mappa 3D">
+<style>
+.g3{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) clamp(300px,28vw,380px);align-items:start}
+@media (min-width:900px) and (max-width:1279px){.side3>.note{display:none}}
+.stage{position:relative;height:max(var(--av),340px);border-radius:20px;overflow:hidden;background:linear-gradient(#6E9BCF,#CFDFEE);touch-action:none;-webkit-user-select:none;user-select:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;z-index:2;background:rgba(0,0,0,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-radius:14px;padding:8px 14px}
+.hud.tp{left:10px;top:10px;padding:6px}
+.hud .seg button{flex:none}
+#camSeg2{display:none}
+.hud.bl{left:10px;bottom:10px;display:flex;flex-direction:column;gap:2px;max-width:calc(100% - 20px)}
+.hud.bl b{font:700 24px/1.1 "Barlow Condensed",sans-serif}
+.hud.bl span{font-size:15px;color:var(--ink2)}
+.hud.bl .m{color:#fff;font-size:16px}
+.l3{position:absolute;inset:0;z-index:3;display:grid;place-items:center;text-align:center;padding:24px;color:#000;font-weight:600;font-size:18px}
+.side3{display:flex;flex-direction:column;gap:10px;max-height:max(var(--av),340px);overflow:auto}
+.side3>*{flex:none}
+#m3g{flex:1 1 0;min-height:220px;overflow:hidden}
+#m3g .clist{flex:1;min-height:0;overflow:auto}
+.clist{display:flex;flex-direction:column;gap:6px}
+.clist button{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;min-height:52px;padding:6px 12px;border-radius:12px;border:0;background:var(--t2);cursor:pointer;color:#fff;font-size:16px}
+.clist button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff}
+.clist small{display:block;color:var(--ink3);font-size:14px;line-height:1.25}
+.clist .cn,.clist small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clist .cn{display:block}
+.clist .m{font-size:14px;color:var(--ink2)}
+.sw{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:17px}
+#m3l summary{cursor:pointer;min-height:28px;display:flex;align-items:center;justify-content:space-between;list-style:none}
+#m3l summary::-webkit-details-marker{display:none}
+#m3l summary::after{content:"Mostra";font-size:15px;color:var(--ink3)}
+#m3l[open] summary::after{content:"Nascondi"}
+#m3l[open]{gap:10px}
+.sw input{width:22px;height:22px;accent-color:#fff}
+.grad{height:12px;border-radius:6px}
+.gradl{display:flex;justify-content:space-between;font-size:14px;color:var(--ink3);margin-top:3px}
+.scrub{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#2C2D33}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;margin-top:-9px;border:0}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#2C2D33}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:0}
+.cread{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.cread div{background:var(--t2);border-radius:12px;padding:8px 12px}
+.cread b{display:block;font:700 30px/1.1 "Barlow Condensed",sans-serif}
+.cread .wide{grid-column:1/-1}
+@media (max-width:899px){.g3{grid-template-columns:minmax(0,1fr)}.stage{height:min(var(--av),60svh)}.side3{max-height:none}#m3g{flex:none}#m3g .clist{max-height:50svh}}
+@media (min-width:600px) and (max-width:899px){.side3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.side3>.note{grid-column:1/-1}}
+@media (max-width:699px){.stage{height:52svh;min-height:320px;border-radius:16px}.hud.tp{display:none}#camSeg2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}#camSeg2 button{padding:0 6px}.hud.bl b{font-size:20px}}
+</style>
+<div class="g3">
+<div class="stage" id="stage">
+<canvas id="c3" aria-label="Vista 3D del circuito con le auto in gara"></canvas>
+<div class="hud tp"><div class="seg cams" id="camSeg" role="group" aria-label="Inquadratura"><button type="button" data-cam="segui">Segui</button><button type="button" data-cam="vicino">Vicino</button><button type="button" data-cam="tv">TV</button><button type="button" data-cam="alto">Dall'alto</button><button type="button" data-cam="libera">Libera</button><button type="button" data-cam="pista">Pista</button></div></div>
+<div class="hud bl" id="h3Car"></div>
+<div class="l3" id="l3">Carico il motore 3D…</div>
+</div>
+<div class="seg cams" id="camSeg2" role="group" aria-label="Inquadratura"><button type="button" data-cam="segui">Segui</button><button type="button" data-cam="vicino">Vicino</button><button type="button" data-cam="tv">TV</button><button type="button" data-cam="alto">Dall'alto</button><button type="button" data-cam="libera">Libera</button><button type="button" data-cam="pista">Pista</button></div>
+<aside class="side3">
+<article class="tl" id="m3g" aria-label="Auto in pista"><span class="lb">Tocca un'auto per seguirla</span><div class="clist" id="cList"></div></article>
+<article class="tl" id="m3c" hidden aria-label="Confronto traiettorie">
+<label class="fl"><span class="lA">Giro A, in azzurro</span><select id="c3A"></select></label>
+<label class="fl"><span class="lB">Giro B, in arancione</span><select id="c3B"></select></label>
+<div class="scrub"><button type="button" class="ib" id="c3P" aria-label="Pausa"><svg viewBox="0 0 18 18"><rect x="3" y="2" width="4" height="14" rx="1"/><rect x="11" y="2" width="4" height="14" rx="1"/></svg></button><input type="range" id="c3S" min="0" max="1000" value="0" aria-label="Punto del giro"><span class="m lb2" id="c3T">0,0 s</span></div>
+<div class="seg" id="c3V" role="group" aria-label="Velocità del confronto"><button type="button" data-v="0.5" aria-pressed="false">0,5×</button><button type="button" data-v="1" aria-pressed="true">1×</button><button type="button" data-v="2" aria-pressed="false">2×</button><button type="button" data-v="4" aria-pressed="false">4×</button></div>
+<div class="cread" id="c3R"></div>
+</article>
+<details class="tl" id="m3l"><summary class="lb">Livelli della mappa</summary>
+<label class="sw"><input type="checkbox" id="lyLine"><span>Traiettoria dell'auto seguita</span></label>
+<div class="seg" id="lyCol" role="group" aria-label="Colore della traiettoria"><button type="button" data-c="vel">Velocità</button><button type="button" data-c="ped">Gas e freno</button></div>
+<div id="lyLeg"></div>
+<label class="sw"><input type="checkbox" id="lyNames"><span>Nomi sulle auto</span></label>
+</details>
+<p class="note" style="margin:0">Auto generiche per classe con i nomi veri. Tracciati da dati aperti; con il PC collegato mappe e traiettorie arrivano da LMU, con salite e discese.</p>
+</aside>
+</div>
+</section>
+
+<section class="view" id="v-volante" aria-label="Volante">
+<style>
+.vg{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) clamp(330px,31vw,460px);align-items:start}
+#stage2{height:max(var(--av),360px);background:radial-gradient(85% 80% at 50% 42%,#33363d 0%,#17181c 58%,#0a0b0d 100%);touch-action:pan-y}
+#stage2 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+#l4{color:#fff}
+.hud.vh{top:10px;bottom:auto;left:10px}
+.vped{position:absolute;z-index:2;top:124px;bottom:52px;width:58px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.vpb{left:12px}.vpt{right:12px}
+.vped span{font:700 16px/1 "Barlow Condensed",sans-serif;color:var(--ink2)}
+.vbar{flex:1;width:26px;border-radius:13px;background:rgba(255,255,255,.08);position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.vbar i{position:absolute;left:0;right:0;bottom:0;height:0;border-radius:13px}
+.vpb .vbar i{background:#FF453A}.vpt .vbar i{background:#30D158}
+.vped b{font:700 22px/1 "Barlow Condensed",sans-serif;min-width:52px;text-align:center}
+.vsteer{position:absolute;z-index:2;left:84px;right:84px;bottom:14px;display:flex;align-items:center;gap:10px;pointer-events:none}
+.vsb{flex:1;height:12px;border-radius:6px;background:rgba(255,255,255,.08);position:relative;overflow:hidden}
+.vsb i{position:absolute;top:0;bottom:0;background:#64D2FF}
+.vsb::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff}
+.vsteer b{font:700 20px/1 "Barlow Condensed",sans-serif;min-width:80px;text-align:right}
+.verr{position:absolute;z-index:3;top:12px;right:12px;padding:8px 14px;border-radius:12px;color:#000;font:700 20px/1 "Barlow Condensed",sans-serif}
+.vside{display:flex;flex-direction:column;gap:10px;max-height:max(var(--av),360px);overflow:auto}
+.vside>*{flex:none}
+.vdw{border-radius:10px;overflow:hidden;background:#04060a;aspect-ratio:800/512}
+.vdw canvas{display:block;width:100%;height:100%}
+.vside>.vdt{padding:8px}
+.vst2{flex:1 1 0;min-height:240px}
+.vstand{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;overflow:auto;min-height:0}
+.vstand li{display:grid;grid-template-columns:26px minmax(0,1fr) auto 76px;gap:8px;align-items:center;min-height:34px;padding:0 10px;border-radius:10px;background:var(--t2);font-size:15px}
+.vstand li.me{background:#fff;color:#000}.vstand li.tm{box-shadow:inset 3px 0 0 #D3261C}
+.vstand li.sep{margin-top:8px}
+.vstand .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vstand .nm i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.vstand .g{font-size:14px;text-align:right}.vstand .l{font-size:14px;color:var(--ink3);text-align:right}.vstand li.me .l{color:#4a4d55}
+.vleg{display:grid;gap:8px}
+.vleg summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:28px}
+.vleg summary::-webkit-details-marker{display:none}
+.vleg div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:baseline}
+.vleg b{font:700 17px/1.2 "Barlow Condensed",sans-serif;color:#fff}
+.vleg span{font-size:15px;color:var(--ink2);line-height:1.38}
+.vcred{font-size:13px;color:var(--ink3);margin:0;line-height:1.4}
+.vcred a{color:var(--ink2)}
+@media (max-width:899px){.vg{grid-template-columns:minmax(0,1fr)}#stage2{height:max(330px,min(var(--av),56svh))}.vside{max-height:none}.vst2{flex:none;min-height:0}.vstand{max-height:56svh}}
+@media (max-width:599px){.vped{width:46px;top:112px;bottom:46px}.vbar{width:20px}.vped b{font-size:18px;min-width:42px}.vped span{font-size:14px}.vsteer{left:60px;right:60px;bottom:12px}.vsteer b{font-size:17px;min-width:66px}.vstand li{grid-template-columns:24px minmax(0,1fr) auto 70px;font-size:14px;padding:0 8px}}
+</style>
+<div class="vg">
+<div class="stage" id="stage2">
+<canvas id="c4" aria-label="Volante 3D che gira con lo sterzo dell'auto"></canvas>
+<div class="hud bl vh" id="h4Car"></div>
+<div class="vped vpb" aria-hidden="true"><span>Freno</span><div class="vbar"><i id="vpB"></i></div><b id="vpBv">0%</b></div>
+<div class="vped vpt" aria-hidden="true"><span>Gas</span><div class="vbar"><i id="vpT"></i></div><b id="vpTv">0%</b></div>
+<div class="vsteer" aria-hidden="true"><div class="vsb"><i id="vSt"></i></div><b id="vStv">0°</b></div>
+<div class="verr" id="vErr" hidden></div>
+<div class="l3" id="l4" hidden>Carico il volante 3D…</div>
+</div>
+<aside class="vside">
+<div class="chips" id="vSel" role="group" aria-label="Scegli l'auto"></div>
+<article class="tl vdt" aria-label="Display del volante"><div class="vdw" id="vDisp"></div></article>
+<article class="tl vst2" aria-label="Classifica"><div class="row sb"><span class="lb">Classifica</span><div class="seg" id="vScl" role="group" aria-label="Quale classifica"><button type="button" data-s="cls">Classe</button><button type="button" data-s="all">Assoluta</button></div></div><ul class="vstand" id="vStand"></ul></article>
+<details class="tl vleg"><summary class="lb">Cosa c'è sul volante</summary>
+<div><b>Luci in alto</b><span>verdi, rosse e blu: quando cambiare marcia; tutte blu che lampeggiano: cambia subito.</span></div>
+<div><b>Display</b><span>controllo trazione, taglio, ABS, mappa motore, ripartizione e migrazione dei freni; gomme con temperatura e pressione; energia o benzina e giri che restano; marcia e velocità; delta, ultimo e miglior giro; giro, posizione e avvisi.</span></div>
+<div><b>Pedali</b><span>freno a sinistra, gas a destra, sterzo in basso: come li usa il pilota adesso. Il riquadro in alto avvisa dei micro errori.</span></div>
+<div><b>Trascina</b><span>per girare intorno al volante; doppio clic per rimetterlo di fronte.</span></div>
+</details>
+<p class="vcred">Volante 3D: «Race Steering wheel - Lamborghini Essenza SCV12» di <a href="https://sketchfab.com/Lambo_SC04">SDC PERFORMANCE™</a> su <a href="https://sketchfab.com/3d-models/race-steering-wheel-lamborghini-essenza-scv12-7fd7543c58994fd09344d761978eecfa">Sketchfab</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Modificato per LMU Lab: alleggerito, logo e schermo originali tolti, display e luci con i dati dal vivo.</p>
+</aside>
+</div>
+</section>
+<section class="view" id="v-analisi" aria-label="Analisi giro">
+<style>
+.asel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:12px}
+.kpis{display:flex;gap:10px}
+.kpi{background:var(--t1);border-radius:14px;padding:8px 14px}
+.kpi b{display:block;font:700 30px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.kpi .k{font-size:14px;color:var(--ink3)}
+.agr{height:max(calc(var(--av) - 92px),300px)}
+#aCh{touch-action:pan-y;cursor:crosshair;display:flex;flex-direction:column;gap:2px}
+.ch{display:flex;flex-direction:column;min-height:0}
+.ch svg{display:block;width:100%;flex:1;min-height:60px}
+#chD{flex:1.15}#chV{flex:2}#chT{flex:.85}#chB{flex:.85}#chG{flex:1}
+.chh{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.chh b{font-weight:600}
+.chh span{color:var(--ink2);text-align:right}
+.gl{stroke:#26272C;stroke-width:1}
+.zl{stroke:#6E737C;stroke-width:1}
+.yt{font:14px Inter,sans-serif;fill:#9AA1AB;text-anchor:end;dominant-baseline:middle}
+.xt{font:14px Inter,sans-serif;fill:#9AA1AB;text-anchor:middle}
+.cl{stroke:#2C2D33;stroke-dasharray:3 4}
+.ct{font:700 14px Inter,sans-serif;fill:#C9CED6;text-anchor:middle;paint-order:stroke;stroke:#111214;stroke-width:4px}
+.cur line{stroke:#fff;stroke-width:1.5}
+.acv{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);height:max(calc(var(--av) - 92px),300px)}
+.amap{position:relative;flex:1;min-height:280px}
+.amap svg{position:absolute;inset:0;width:100%;height:100%}
+.aleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--ink2)}
+.aleg i{display:inline-block;width:18px;height:6px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.find{font-size:clamp(18px,1.5vw,22px);line-height:1.45;margin:0}
+.ctab tr.hot td{background:#2A2210}
+.ase{display:grid;gap:10px;grid-template-rows:minmax(0,1fr) auto;height:max(calc(var(--av) - 92px),300px)}
+.sct3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-height:0}
+.sct{justify-content:center;gap:14px}
+.sct>b{font:700 clamp(56px,7vw,120px)/.95 "Barlow Condensed",sans-serif}
+.sab{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sab div{background:var(--t2);border-radius:14px;padding:10px 14px}
+.sab b{display:block;font:700 clamp(26px,2.6vw,40px)/1.1 "JetBrains Mono",monospace;font-weight:700}
+@media (max-width:1023px){.asel{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kpis{grid-column:1/-1}.acv{grid-template-columns:minmax(0,1fr);height:auto}.amap{aspect-ratio:1/1;flex:none;max-height:60svh}}
+@media (max-width:699px){.ase{height:auto}.sct3{grid-template-columns:minmax(0,1fr)}.sct>b{font-size:64px}}
+@media (max-width:599px){.asel{grid-template-columns:minmax(0,1fr)}.kpi b{font-size:24px}.agr{height:auto}#aCh .ch svg{flex:none}#chD svg{height:110px}#chV svg{height:170px}#chT svg,#chB svg{height:80px}#chG svg{height:100px}}
+</style>
+<div class="asel"><label class="fl"><span class="lA">Giro A, in azzurro</span><select id="aA"></select></label><label class="fl"><span class="lB">Giro B, in arancione</span><select id="aB"></select></label><div class="kpis" id="aKpi"></div></div>
+<div class="tab" data-t="grafici">
+<article class="tl agr" id="aCh" aria-label="Grafici del giro">
+<div class="ch" id="chD"><div class="chh"><b>Distacco di B rispetto ad A</b><span id="rdD"></span></div><svg></svg></div>
+<div class="ch" id="chV"><div class="chh"><b>Velocità</b><span id="rdV"></span></div><svg></svg></div>
+<div class="ch" id="chT"><div class="chh"><b>Gas</b><span id="rdT"></span></div><svg></svg></div>
+<div class="ch" id="chB"><div class="chh"><b>Freno</b><span id="rdB"></span></div><svg></svg></div>
+<div class="ch" id="chG"><div class="chh"><b>Marcia</b><span id="rdG"></span></div><svg></svg></div>
+</article>
+</div>
+<div class="tab" data-t="curve">
+<div class="acv">
+<article class="tl" aria-label="Dove si guadagna"><p class="find" id="aFind"></p><div class="amap" id="aMapB"><svg id="aMap" role="img" aria-label="Mappa dei guadagni tra i due giri"></svg></div><div class="aleg"><span><i style="background:#64D2FF"></i>più veloce A</span><span><i style="background:#FF9F0A"></i>più veloce B</span><span>Più spesso il tratto, più grande la differenza</span></div></article>
+<article class="tl" aria-label="Curva per curva"><span class="lb">Curva per curva, in ordine dal traguardo</span><div class="tscroll"><table class="tb ctab" id="aCor"></table></div></article>
+</div>
+</div>
+<div class="tab" data-t="errori">
+<style>
+.aer{display:grid;gap:10px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);height:max(calc(var(--av) - 92px),430px)}
+.aer>.tl{min-height:0}
+#eMapB{flex:1;min-height:220px}
+.aec{display:flex;flex-direction:column;gap:10px;min-height:0}
+.aec>.tl.el2{flex:1;min-height:0}
+.ek{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ek .kpi{min-width:0}.ek .kpi b{font-size:26px}.ek .kpi b.red{color:var(--red)}
+.elist{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0}
+.elist button{display:flex;flex-direction:column;gap:3px;text-align:left;border:0;border-radius:12px;background:var(--t2);color:#fff;padding:9px 12px;cursor:pointer;font-size:15px}
+.elist button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff}
+.elist .en{display:flex;align-items:center;gap:8px}.elist .en i{width:10px;height:10px;border-radius:50%;flex:none}.elist .en .m{margin-left:auto;color:#FF6B61}
+.elist .et{color:var(--ink2);font-size:14px}.elist .ew{color:var(--ink3);font-size:14px;line-height:1.35}.elist .ew b{color:#fff;font-weight:600}
+#eLeg i{width:10px;height:10px;border-radius:50%}
+.etr{height:150px;position:relative}.etr svg{position:absolute;inset:0;width:100%;height:100%}
+#eMap .eg{cursor:pointer}
+@media (max-width:899px){.aer{grid-template-columns:minmax(0,1fr);height:auto}#eMapB{flex:none;height:min(58svh,420px)}.ek{grid-template-columns:repeat(2,minmax(0,1fr))}.aec>.tl.el2{flex:none}.elist{max-height:none}}
+</style>
+<div class="aer">
+<article class="tl" aria-label="Mappa dei micro errori"><div class="row sb"><span class="lb">Tutti i punti dove si esagera</span><div class="seg" id="eScope" role="group" aria-label="Quali giri"><button type="button" data-s="a">Giro A</button><button type="button" data-s="10">Ultimi 10</button><button type="button" data-s="all">Tutta la gara</button></div></div><div class="amap" id="eMapB"><svg id="eMap" role="img" aria-label="Mappa dei micro errori"></svg></div><div class="aleg" id="eLeg"></div></article>
+<div class="aec">
+<div class="ek" id="eKpi"></div>
+<article class="tl el2" aria-label="Curva per curva"><span class="lb">Curva per curva, dove si perde di più</span><div class="elist" id="eList"></div></article>
+<article class="tl" aria-label="Gas e freno nel punto scelto"><div class="row sb"><span class="lb">Gas e freno nel punto scelto</span></div><span class="lb2" id="eTrS"></span><div class="etr" id="eTr"><svg></svg></div></article>
+</div>
+</div>
+</div>
+<div class="tab" data-t="settori">
+<div class="ase">
+<div class="sct3" id="aSec"></div>
+<article class="tl" aria-label="Riepilogo"><span class="lb" id="aSub"></span><p class="find" id="aFind2"></p></article>
+</div>
+</div>
+</section>
+
+<section class="view" id="v-strategia" aria-label="Strategia box">
+<style>
+.spl{display:grid;gap:10px;grid-template-rows:auto minmax(0,1fr);height:max(var(--av),360px)}
+.sbig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sbig .tl b{font:700 clamp(56px,7vw,110px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.tl2{display:flex;height:74px;border-radius:14px;overflow:hidden;background:var(--t2)}
+.tls{display:flex;flex-direction:column;justify-content:center;align-items:center;color:#000;font-weight:700;overflow:hidden;white-space:nowrap;min-width:0;line-height:1.1;font-size:20px}
+.tls.d0{background:#64D2FF}.tls.d1{background:#FF9F0A}
+.tls span{font-size:14px;font-weight:600}
+.tlp{background:#000;min-width:3px}
+.tlx{display:flex;justify-content:space-between;font-size:14px;color:var(--ink3)}
+.tleg2{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:16px;color:var(--ink2)}
+.tleg2 i{display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.stab tr{cursor:pointer}
+.stab tr.sel td{background:var(--t3)}
+.stab tr.sel td:first-child{box-shadow:inset 4px 0 0 #fff}
+.best{font-size:14px;font-weight:700;color:#000;background:var(--grn);padding:2px 8px;border-radius:999px;margin-left:8px}
+.sform{display:grid;gap:14px;max-width:760px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.unit{position:relative}
+.unit input{padding-right:58px}
+.unit em{position:absolute;right:14px;bottom:13px;font-style:normal;color:var(--ink3);font-size:15px;pointer-events:none}
+.err{color:#FF8A80;font-size:16px;margin:0}
+.stick{display:flex;position:sticky;top:calc(var(--hdr) + var(--tbh) + 8px);z-index:5;justify-content:space-between;gap:10px;background:#fff;color:#000;border-radius:14px;padding:12px 16px;font-weight:700;margin-bottom:12px;font-size:18px}
+.stick .k{color:#333;font-weight:500}
+.sng{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);height:max(calc(var(--av) - 40px),320px)}
+.sng .tl{justify-content:center}
+.sng .tl>b{font:700 clamp(52px,6.4vw,120px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+@media (max-width:699px){.sbig{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sbig .tl{padding:12px}.spl{height:auto}.sng{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto}.sng .tl>b{font-size:48px}}
+</style>
+<div class="tab" data-t="piano">
+<div class="spl">
+<div class="sbig"><article class="tl"><span class="lb">Soste</span><b id="sStops">–</b></article><article class="tl"><span class="lb">Giri previsti</span><b id="sLaps">–</b></article><article class="tl"><span class="lb">Tempo ai box</span><b id="sPitT">–</b></article></div>
+<article class="tl" aria-label="Piano di gara"><div class="row sb"><span class="lb" id="sBestT">Piano consigliato</span><span class="lb2" id="sBestN"></span></div>
+<div class="tl2" id="sTl"></div><div class="tlx"><span>Via</span><span id="sTlEnd"></span></div><div class="tleg2" id="sTleg"></div>
+<span class="lb" style="margin-top:8px">Confronto, tocca una riga per vederla sopra</span>
+<div class="tscroll"><table class="tb stab" id="sCmp"></table></div></article>
+</div>
+</div>
+<div class="tab" data-t="dati">
+<div class="stick" id="sStick"></div>
+<form class="tl sform" id="sForm" novalidate>
+<div><span class="lb">Durata</span><div class="chips" id="sDur" style="margin-top:8px"></div></div>
+<div class="row2"><label class="fl unit">Durata<input id="stH" type="number" inputmode="decimal" min="0.5" max="24" step="0.5"><em>ore</em></label><label class="fl">Tempo sul giro<input id="stLap" type="text" inputmode="decimal" autocomplete="off"></label></div>
+<div class="row2"><label class="fl unit">Consumo<input id="stCons" type="number" inputmode="decimal" min="0.5" max="20" step="0.05"><em>%/giro</em></label><label class="fl unit">Corsia box<input id="stPit" type="number" inputmode="decimal" min="5" max="90" step="1"><em>s</em></label></div>
+<div class="row2"><label class="fl unit">Pieno da 0 a 100%<input id="stRef" type="number" inputmode="decimal" min="5" max="90" step="1"><em>s</em></label><label class="fl unit">Cambio gomme<input id="stTyre" type="number" inputmode="decimal" min="0" max="60" step="1"><em>s</em></label></div>
+<p class="err" id="sErr" hidden></p>
+<button type="button" class="btn" id="sReset">Riprendi i valori dalla gara</button>
+</form>
+</div>
+<div class="tab" data-t="adesso">
+<div class="row sb" style="margin-bottom:12px"><span class="lb">Adesso in gara</span><span class="lb2" id="sNowT"></span></div>
+<div class="sng" id="sNow"></div>
+</div>
+</section>
+
+<section class="view" id="v-squadra" aria-label="Squadra">
+<style>
+.qg{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.dr{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border-radius:16px;background:var(--t1)}
+.av{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font:700 22px/1 "Barlow Condensed",sans-serif;background:var(--t3)}
+.dr.on .av{box-shadow:0 0 0 3px var(--grn)}
+.dr b{font-size:19px}
+.dr small{display:block;color:var(--ink3);font-size:15px;line-height:1.3}
+.st{font-size:14px;font-weight:700;padding:5px 11px;border-radius:999px;white-space:nowrap;background:var(--t3);color:var(--ink2)}
+.st.on{background:#0F2E19;color:#8EF0A8}
+.ses{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+.ses li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 16px;border-radius:16px;background:var(--t1);font-size:17px;align-items:center}
+.ses li .m{font-size:20px}
+.setc{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+.setc div{padding:16px;border-radius:16px;background:var(--t1)}
+.setc b{font:700 24px/1.1 "Barlow Condensed",sans-serif}
+.setc p{margin:6px 0 0;font-size:17px;color:var(--ink2)}
+</style>
+<div class="tab" data-t="piloti"><div class="row sb" style="margin-bottom:10px"><span class="lb" id="qSub"></span><span class="lb2" id="qOn"></span></div><div class="qg" id="qDrv"></div><p class="note">Nomi, sessioni e setup di esempio. Con il server della squadra qui compaiono i piloti veri, i loro giri e i setup caricati.</p></div>
+<div class="tab" data-t="classifica"><article class="tl full" aria-label="Classifica interna"><div class="row sb"><span class="lb" id="qLbT">Classifica interna</span><div class="chips" id="qCls"></div></div><div class="tscroll"><table class="tb" id="qLb"></table></div></article></div>
+<div class="tab" data-t="sessioni"><ol class="ses" id="qSes"></ol></div>
+<div class="tab" data-t="setup"><div class="setc" id="qSet"></div></div>
+</section>
+
+<section class="view" id="v-circuiti" aria-label="Circuiti e auto">
+<style>
+.cflt{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;margin-bottom:14px}
+.cflt .fl{width:min(100%,320px)}
+.csum{font-size:15px;color:var(--ink3);margin-left:auto}
+.tcs{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.tc{background:var(--t1);border-radius:18px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px}
+.tcm{height:130px;border-radius:12px;background:#0A0A0B;margin-bottom:6px;display:grid;place-items:center;color:var(--ink3);font-size:15px;text-align:center;padding:8px}
+.tcm svg{width:100%;height:100%}
+.tcm path{fill:none;stroke:#fff;stroke-width:2.8;stroke-linejoin:round}
+.tcm circle{fill:#FF453A}
+.tcm.no{border:1px dashed var(--ln)}
+.tch{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;align-items:flex-start}
+.tch h3{font-size:26px}
+.bdg{flex:none;font-size:14px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.tc p{margin:0;font-size:16px}
+.tc .k{color:var(--ink3);font-size:15px}
+.use{margin-top:auto;min-height:48px;border-radius:12px;border:0;background:var(--t2);font-weight:600;cursor:pointer;color:#fff;font-size:16px}
+.use[aria-pressed=true]{background:#fff;color:#000}
+.cgh{display:flex;align-items:center;gap:10px;margin:18px 0 10px}
+.cgh i{width:13px;height:13px;border-radius:3px}
+.cgh b{font:700 28px/1 "Barlow Condensed",sans-serif}
+.cgh .k{color:var(--ink3);font-size:15px}
+.ccs{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.cc{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--t1);border-radius:14px;padding:10px 14px;min-height:64px}
+.cc b{display:block;font-weight:600;line-height:1.3;font-size:17px}
+.cc .k{color:var(--ink3);font-size:15px}
+.sil{width:90px;height:30px}
+</style>
+<div class="cflt" id="cFlt"><label class="fl">Cerca<input type="search" id="cQ" placeholder="Pista o auto" autocomplete="off"></label><div class="chips" id="cF"></div><span class="csum" id="cSum"></span></div>
+<div class="tab" data-t="piste"><div class="tcs" id="cT"></div><p class="lb2" id="cTn" hidden>Nessun circuito con questi filtri.</p><p class="note">Elenco al 7 dicembre 2026. Mappe da dati aperti <a href="https://github.com/bacinger/f1-circuits">f1-circuits</a> (licenza MIT), usate anche per la gara simulata; dove mancano, la mappa 3D si crea dal primo giro registrato in gioco.</p></div>
+<div class="tab" data-t="auto"><div id="cC"></div><p class="lb2" id="cCn" hidden>Nessuna auto con questi filtri: i pacchetti USA contengono solo circuiti.</p></div>
+<div class="tab" data-t="classi"><div class="tvs" id="cCls"></div><p class="note">Una sagoma vista dall'alto per ogni categoria, disegnata per LMU Lab, con le stesse 8 zone di danno usate dal gioco.</p></div>
+</section>
+
+<section class="view" id="v-collega" aria-label="Collega il PC">
+<style>
+.cog{display:grid;gap:10px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;padding:14px;border-radius:16px;background:var(--t2)}
+.steps li::before{counter-increment:s;content:counter(s);width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#000;font:700 28px/1 "Barlow Condensed",sans-serif}
+.steps b{display:block;font-size:19px}
+.steps p{margin:4px 0 0;color:var(--ink2);font-size:17px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.flow div{position:relative;background:var(--t2);border-radius:14px;padding:12px;text-align:center;font-weight:600;font-size:17px}
+.flow div small{display:block;color:var(--ink3);font-weight:400;font-size:14px}
+.flow div:not(:last-child)::after{content:"";position:absolute;right:-10px;top:50%;width:10px;height:3px;background:#fff}
+.stat{display:grid;gap:8px}
+.stat div{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:var(--t2);font-size:17px}
+.stat b{white-space:nowrap}
+.chan{columns:2;column-gap:28px;margin:0;padding-left:20px;color:var(--ink2);font-size:17px}
+.chan li{margin-bottom:6px;break-inside:avoid}
+@media (max-width:899px){.cog{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:520px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.flow div:nth-child(2)::after{display:none}.chan{columns:1}}
+</style>
+<div class="cog">
+<article class="tl" aria-label="Come si collega"><h2 style="font-size:34px">Dai dati simulati ai dati veri</h2>
+<div class="flow" aria-label="Percorso dei dati"><div>LMU<small>sul PC</small></div><div>LMU Ingegnere<small>programma</small></div><div>Server<small>della squadra</small></div><div>Telefono e PC<small>questo sito</small></div></div>
+<ol class="steps">
+<li><div><b>Attiva la telemetria in LMU</b><p>In Impostazioni, Gameplay, metti «Enable Plugins» su ON. Si fa una volta sola.</p></div></li>
+<li><div><b>Avvia LMU Ingegnere sul PC</b><p>Il programma già pronto legge i dati del gioco 20 volte al secondo e parte da solo con Windows.</p></div></li>
+<li><div><b>Attiva il server della squadra</b><p>Un server sempre acceso su Cloudflare, con il piano gratuito, riceve i dati di tutti e li salva. Si pubblica dal PC con un clic.</p></div></li>
+<li><div><b>Apri il sito dal telefono, dal tablet o dal PC</b><p>Ogni pilota entra con nome e PIN e vede live, auto, mappa 3D, analisi e strategia.</p></div></li>
+</ol>
+</article>
+<div style="display:flex;flex-direction:column;gap:10px">
+<article class="tl" aria-label="Stato"><span class="lb">Stato</span><div class="stat"><div><span>Programma per il PC</span><b class="grn">Pronto</b></div><div><span>Server della squadra</span><b class="yel">Da attivare</b></div><div><span>Dati in questa pagina</span><b>Simulati</b></div></div></article>
+<article class="tl" aria-label="Cosa arriva dal gioco"><span class="lb">Cosa arriva dal gioco</span>
+<ul class="chan"><li>Posizione 3D di tutte le auto</li><li>Velocità, marcia, giri motore</li><li>Gas, freno e sterzo</li><li>Gomme: temperature, pressioni, usura</li><li>Freni: temperature e usura</li><li>Danni: 8 zone, ala, sospensioni, aerodinamica</li><li>Carburante ed energia virtuale</li><li>Motore, ibrido ed elettronica</li><li>Tempi, settori, classifica e soste</li><li>Bandiere e meteo</li></ul>
+<p class="note" style="margin:4px 0 0">Il programma legge solo i dati del gioco: niente password e niente file personali.</p></article>
+</div>
+</div>
+</section>
+
+</main>
+<nav class="bnav" aria-label="Sezioni">
+<a href="#live" data-v="live"><svg viewBox="0 0 24 24"><path d="M2.5 12.5h4l2.5-7 4.5 13 2.5-6h5.5"/></svg>Live</a>
+<a href="#auto" data-v="auto"><svg viewBox="0 0 24 24"><path d="M8.6 2.8h6.8l1.3 3.4v11.6l-1.3 3.4H8.6l-1.3-3.4V6.2z"/><path d="M9 9.2h6M9 15h6M4.8 6.5h2.5M16.7 6.5h2.5M4.8 17.5h2.5M16.7 17.5h2.5"/></svg>Auto</a>
+<a href="#traiettorie" data-v="traiettorie"><svg viewBox="0 0 24 24"><path d="M12 2.8l8.2 4.6v9.2L12 21.2l-8.2-4.6V7.4z"/><path d="M12 12l8.2-4.6M12 12v9.2M12 12L3.8 7.4"/></svg>3D</a>
+<a href="#volante" data-v="volante"><svg viewBox="0 0 24 24"><path d="M5.2 6.2h13.6c1.5 0 2.7 1.2 2.7 2.7v5c0 2.2-1.8 3.9-3.9 3.9h-2.4l-1.6-2.6h-3.2l-1.6 2.6H6.4c-2.2 0-3.9-1.7-3.9-3.9v-5c0-1.5 1.2-2.7 2.7-2.7z"/><rect x="8.6" y="8.8" width="6.8" height="4.2" rx="1"/></svg>Volante</a>
+<a href="#analisi" data-v="analisi"><svg viewBox="0 0 24 24"><path d="M3.5 3.5v17h17"/><path d="M7 15.5l4-5.5 3 3 5.5-7"/></svg>Analisi</a>
+<a href="#strategia" data-v="strategia"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.2"/><path d="M12 13.5V9.5M9.5 2.8h5M18.4 6.6l1.5-1.5"/></svg>Strategia</a>
+<button type="button" id="moreBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>Altro</button>
+</nav>
+<div class="sheet" id="more" hidden>
+<div class="shbg" data-close></div>
+<div class="shc" role="dialog" aria-modal="true" aria-label="Altre sezioni">
+<div class="shh"><b>Altre sezioni</b><button type="button" class="ib" data-close aria-label="Chiudi"><svg viewBox="0 0 18 18"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+<a href="#squadra" data-v="squadra"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.3"/><circle cx="17.2" cy="9.6" r="2.6"/><path d="M2.8 19.5c.3-3.6 2.8-5.6 6.2-5.6s5.9 2 6.2 5.6M15.6 14.4c2.9-.4 5.1 1.2 5.6 4.6"/></svg>Squadra<small>Piloti online, classifica interna, setup</small></a>
+<a href="#circuiti" data-v="circuiti"><svg viewBox="0 0 24 24"><path d="M5.5 18.5c-3-2.4-2-7.3 1.6-7.3h5.2c2.3 0 2.4-3.1.4-3.9-1.8-.8-1.2-3.4.9-3.4h3.3c3.3 0 5.4 3.1 4.4 6.4l-1.8 5.9c-.7 2.1-2.4 3.3-4.6 3.3H8.6c-1.2 0-2.2-.4-3.1-1z"/></svg>Circuiti e auto<small>Tutte le piste e le auto, DLC compresi</small></a>
+<a href="#collega" data-v="collega"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="9" rx="1.5"/><path d="M7 17h5M9.5 13v4"/><rect x="17" y="9" width="4.5" height="11" rx="1.2"/></svg>Collega il PC<small>Come arrivano i dati veri di LMU</small></a>
+</div>
+</div>
+<script type="application/json" id="trk-data">/*__TRACKS__*/</script>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>

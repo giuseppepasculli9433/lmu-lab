@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
+<title>LMU Ingegnere</title>
+<style>
+:root{
+  --bg:#0b0d10;--panel:#13171c;--panel2:#1a2027;--line:#262e38;--txt:#e8edf2;--dim:#8592a0;
+  --acc:#ffcc00;--ok:#2ecc71;--warn:#ff9f1a;--crit:#ff3b3b;--blue:#3fa9f5;--cold:#3f7bf5;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;-webkit-tap-highlight-color:transparent}
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top));background:rgba(11,13,16,.95);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.brand{font-weight:800;letter-spacing:.06em;font-size:13px;text-transform:uppercase}
+.brand b{color:var(--acc)}
+.sess{flex:1;min-width:0;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--crit);flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.btn.on{background:var(--acc);color:#000;border-color:var(--acc)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:#0e1115;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--dim);padding:9px 2px 8px;font-size:11px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
+nav button.act{color:var(--acc)}
+main{padding:10px;display:grid;gap:10px;max-width:1600px;margin:0 auto}
+section{display:none}
+section.show{display:grid;gap:10px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h3{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:8px;font-weight:700}
+.big{font-family:var(--mono);font-weight:700;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kv{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kv span{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.kv b{font-family:var(--mono);font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kv b small{font-size:11px;color:var(--dim);font-weight:500}
+/* dash */
+.dash{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.gear{font-size:72px;line-height:1;color:var(--acc);text-align:center;min-width:70px}
+.speed{font-size:40px;text-align:right}.speed small,.rpm small{font-size:12px;color:var(--dim)}
+.rpm{font-size:22px}
+.rpmbar{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:10px}
+.rpmbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),var(--acc) 70%,var(--crit))}
+.pedals{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.ped{height:10px;background:var(--panel2);border-radius:5px;overflow:hidden}
+.ped i{display:block;height:100%;width:0}
+.ped.t i{background:var(--ok)}.ped.b i{background:var(--crit)}
+.delta{font-size:30px;text-align:center;padding:4px 0}
+.delta.neg{color:var(--ok)}.delta.pos{color:var(--crit)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);font-family:var(--mono)}
+.tag.on{background:var(--acc);color:#000}
+.tag.red{background:var(--crit);color:#fff}
+/* box */
+.boxcall{display:none;background:var(--crit);color:#fff;text-align:center;font-weight:900;font-size:26px;letter-spacing:.1em;border-radius:12px;padding:12px;animation:blink 1s infinite}
+.boxcall.show{display:block}
+@keyframes blink{50%{opacity:.55}}
+/* gauges */
+.gauge{margin-top:6px}
+.gauge .bar{height:12px;background:var(--panel2);border-radius:6px;overflow:hidden;position:relative}
+.gauge .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.gauge .lbl{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.gauge .lbl b{font-family:var(--mono)}
+/* tyres */
+.car{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tyre{background:var(--panel2);border-radius:10px;padding:8px;border:1px solid var(--line)}
+.tyre .zones{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:6px 0}
+.tyre .z{border-radius:5px;text-align:center;padding:8px 0;font-family:var(--mono);font-weight:700;font-size:14px;color:#000}
+.tyre .meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;font-size:12px}
+.tyre .meta span{color:var(--dim)}
+.tyre .meta b{font-family:var(--mono);text-align:right}
+.tyre .name{display:flex;justify-content:space-between;font-size:12px;font-weight:700}
+.tyre .hint{font-size:11px;color:var(--warn);margin-top:6px;min-height:14px}
+.wearbar{height:6px;border-radius:3px;background:#000;overflow:hidden;margin-top:4px}
+.wearbar i{display:block;height:100%}
+/* radio */
+.radio{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
+.msg{display:flex;gap:8px;font-size:13px;padding:7px 9px;border-radius:8px;background:var(--panel2);border-left:3px solid var(--blue)}
+.msg time{color:var(--dim);font-family:var(--mono);font-size:11px;padding-top:2px}
+.msg.warn{border-color:var(--warn)}.msg.crit{border-color:var(--crit);background:#2a1214}.msg.ok{border-color:var(--ok)}
+/* tables */
+.tbl{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tbl th{position:sticky;top:0;background:var(--panel);color:var(--dim);font-weight:600;text-align:right;padding:6px 5px;border-bottom:1px solid var(--line);font-family:system-ui;font-size:10px;text-transform:uppercase;letter-spacing:.05em}
+.tbl td{text-align:right;padding:6px 5px;border-bottom:1px solid #1b2129;white-space:nowrap}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl tr.me td{background:#2b2610;color:var(--acc)}
+.tbl tr.best td{color:var(--ok)}
+.tbl tr.inv td{color:#777;text-decoration:line-through}
+.tbl tr.pit td{color:var(--blue)}
+.scroll{overflow:auto;max-height:70vh}
+.left{text-align:left!important}
+canvas{width:100%;display:block}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--dim);margin-bottom:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:4px}
+.big-strat{font-size:34px;line-height:1.1}
+.muted{color:var(--dim);font-size:12px}
+.wait{padding:40px 20px;text-align:center;color:var(--dim);line-height:1.6}
+.wait b{color:var(--txt)}
+.c-ok{color:var(--ok)}.c-warn{color:var(--warn)}.c-crit{color:var(--crit)}
+.modal{display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:20px}
+.modal.show{display:flex}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;max-width:380px;width:100%;text-align:center;display:grid;gap:12px}
+.mbox h3{font-size:18px}
+#qr{background:#fff;border-radius:12px;padding:14px;justify-self:center;line-height:0}
+#qr img,#qr svg{width:220px;height:220px}
+#qrUrl{font-size:17px;color:var(--acc);word-break:break-all}
+.waitbar{display:none;margin:10px auto 0;max-width:1600px;padding:12px 14px;border-radius:12px;background:#2a1f0b;border:1px solid #5a4410;color:#ffd666;font-size:13px;line-height:1.5}
+.waitbar.show{display:block;margin-left:10px;margin-right:10px}
+.waitbar>b{display:block;font-size:15px;color:#fff;margin-bottom:3px}
+.waitbar span b{color:#fff}
+/* desktop */
+@media (min-width:1000px){
+  body{padding-bottom:0}
+  nav{position:sticky;top:0;bottom:auto;justify-content:center;gap:4px;border-top:0;border-bottom:1px solid var(--line)}
+  nav button{flex:0 0 auto;flex-direction:row;padding:10px 18px;font-size:13px;gap:8px}
+  main.ov{grid-template-columns:1.05fr 1fr 1fr}
+  main.ov section[data-g="ov"]{display:grid}
+  header{position:static}
+  nav{top:0}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="dot" id="dot"></div>
+  <div class="brand"><b>LMU</b> Ingegnere</div>
+  <div class="sess" id="sess">In attesa del gioco…</div>
+  <button class="btn" id="phoneBtn" title="Collega il telefono">📱 Telefono</button>
+  <button class="btn" id="voiceBtn" title="Voce dell'ingegnere">🔈 Voce</button>
+</header>
+<nav id="nav">
+  <button data-t="live" class="act"><svg viewBox="0 0 24 24"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/></svg>Live</button>
+  <button data-t="tyres"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>Gomme</button>
+  <button data-t="strat"><svg viewBox="0 0 24 24"><path d="M3 22V8l6-5 6 5v14"/><path d="M15 12h6v10"/></svg>Strategia</button>
+  <button data-t="laps"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Giri</button>
+  <button data-t="trace"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 8-9"/></svg>Trace</button>
+  <button data-t="stand"><svg viewBox="0 0 24 24"><path d="M8 21V11M16 21V7M12 21V3"/></svg>Classifica</button>
+</nav>
+<div class="modal" id="modal"><div class="mbox">
+  <h3>Apri sul telefono</h3>
+  <div id="qr"></div>
+  <div id="qrUrl" class="big"></div>
+  <p class="muted">Inquadra il QR con la fotocamera del telefono. Il telefono deve essere sulla <b>stessa rete Wi-Fi</b> del PC.<br>
+  Poi dal browser: <b>Aggiungi a schermata Home</b> per averla come app.</p>
+  <div id="qrOther" class="muted"></div>
+  <button class="btn" onclick="$('modal').classList.remove('show')">Chiudi</button>
+</div></div>
+<div class="waitbar" id="waitbar"><b id="waitTxt">In attesa di Le Mans Ultimate…</b>
+  <span>1) Avvia LMU · 2) Impostazioni → Gameplay → <b>Enable Plugins: ON</b> · 3) Entra in pista con l'auto</span></div>
+<main id="main" class="ov">
+  <!-- LIVE -->
+  <section data-tab="live" data-g="ov" class="show">
+    <div class="boxcall" id="boxcall">BOX BOX BOX</div>
+    <div class="card">
+      <div class="dash">
+        <div><div class="big rpm" id="rpm">0 <small>rpm</small></div><div class="muted" id="car">-</div></div>
+        <div class="big gear" id="gear">N</div>
+        <div class="big speed" id="speed">0 <small>km/h</small></div>
+      </div>
+      <div class="rpmbar"><i id="rpmbar"></i></div>
+      <div class="pedals"><div class="ped t"><i id="thr"></i></div><div class="ped b"><i id="brk"></i></div></div>
+    </div>
+    <div class="card">
+      <div class="grid3">
+        <div class="kv"><span>Pos.</span><b id="pos">-</b></div>
+        <div class="kv"><span>Giro</span><b id="lap">-</b></div>
+        <div class="kv"><span>Tempo rest.</span><b id="rem">-</b></div>
+      </div>
+      <div class="big delta" id="delta">±0.00</div>
+      <div class="grid3">
+        <div class="kv"><span>Ultimo</span><b id="last">-</b></div>
+        <div class="kv"><span>Migliore</span><b id="best">-</b></div>
+        <div class="kv"><span>Giro att.</span><b id="cur">-</b></div>
+      </div>
+      <div class="grid2" style="margin-top:10px">
+        <div class="kv"><span>Distacco davanti</span><b id="gapA">-</b></div>
+        <div class="kv"><span>Distacco dietro</span><b id="gapB">-</b></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="gauge"><div class="lbl"><span>Carburante</span><b id="fuelTxt">-</b></div><div class="bar"><i id="fuelBar" style="background:var(--acc)"></i></div></div>
+      <div class="gauge" id="veWrap"><div class="lbl"><span>Virtual Energy</span><b id="veTxt">-</b></div><div class="bar"><i id="veBar" style="background:var(--blue)"></i></div></div>
+      <div class="gauge" id="socWrap"><div class="lbl"><span>Batteria ibrido</span><b id="socTxt">-</b></div><div class="bar"><i id="socBar" style="background:var(--ok)"></i></div></div>
+    </div>
+    <div class="card">
+      <h3>Assetto in auto</h3>
+      <div class="tags" id="tags"></div>
+    </div>
+    <div class="card">
+      <h3>Radio ingegnere</h3>
+      <div class="radio" id="radio"><div class="muted">Nessun messaggio.</div></div>
+    </div>
+  </section>
+
+  <!-- GOMME -->
+  <section data-tab="tyres" data-g="ov">
+    <div class="card">
+      <h3>Gomme e freni <span id="comp" style="float:right;text-transform:none;letter-spacing:0"></span></h3>
+      <div class="car" id="tyres"></div>
+      <p class="muted" style="margin-top:8px">Le 3 zone sono disposte come sulla vettura vista dall'alto (lato interno verso il centro dell'auto). I consigli su campanatura e pressione sono indicativi: confrontali sempre con il tempo sul giro.</p>
+    </div>
+    <div class="card">
+      <h3>Meteo e pista</h3>
+      <div class="grid3">
+        <div class="kv"><span>Aria</span><b id="amb">-</b></div>
+        <div class="kv"><span>Asfalto</span><b id="trk">-</b></div>
+        <div class="kv"><span>Pioggia</span><b id="rain">-</b></div>
+        <div class="kv"><span>Bagnato</span><b id="wet">-</b></div>
+        <div class="kv"><span>Acqua</span><b id="water">-</b></div>
+        <div class="kv"><span>Olio</span><b id="oil">-</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STRATEGIA -->
+  <section data-tab="strat" data-g="ov">
+    <div class="card">
+      <h3>Autonomia</h3>
+      <div class="grid2">
+        <div class="kv"><span>Giri rimasti</span><b class="big-strat" id="sLeft">-</b></div>
+        <div class="kv"><span>Rientro al giro</span><b class="big-strat" id="sPit">-</b></div>
+      </div>
+      <p class="muted" id="sLimit" style="margin-top:6px">Servono almeno 1-2 giri completi per i calcoli.</p>
+    </div>
+    <div class="card">
+      <h3>Consumi medi (ultimi 5 giri)</h3>
+      <div class="grid2">
+        <div class="kv"><span>Carburante / giro</span><b id="sFpl">-</b></div>
+        <div class="kv"><span>Virtual Energy / giro</span><b id="sVpl">-</b></div>
+        <div class="kv"><span>Giri di carburante</span><b id="sLF">-</b></div>
+        <div class="kv"><span>Giri di VE</span><b id="sLV">-</b></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Fino alla bandiera a scacchi</h3>
+      <div class="grid2">
+        <div class="kv"><span>Giri alla fine</span><b id="sToGo">-</b></div>
+        <div class="kv"><span>Soste previste</span><b id="sStops">-</b></div>
+        <div class="kv"><span>Carburante necessario</span><b id="sNeed">-</b></div>
+        <div class="kv"><span>Da aggiungere</span><b id="sAdd">-</b></div>
+        <div class="kv"><span>VE necessaria</span><b id="sVeNeed">-</b></div>
+        <div class="kv"><span>Passo medio</span><b id="sAvg">-</b></div>
+      </div>
+      <p class="muted c-warn" id="sSave" style="margin-top:8px"></p>
+    </div>
+    <div class="card">
+      <h3>Usura gomme</h3>
+      <table class="tbl"><thead><tr><th class="left"></th><th>AS</th><th>AD</th><th>PS</th><th>PD</th></tr></thead>
+      <tbody id="wearTbl"></tbody></table>
+    </div>
+  </section>
+
+  <!-- GIRI -->
+  <section data-tab="laps">
+    <div class="card">
+      <h3>Storico giri <a class="btn" href="/api/laps.csv" style="float:right;text-decoration:none">Scarica CSV</a></h3>
+      <div class="scroll"><table class="tbl"><thead><tr>
+        <th>Giro</th><th>Tempo</th><th>Δ best</th><th>Carb.</th><th>VE</th><th>Usura AS</th><th>AD</th><th>PS</th><th>PD</th><th>T° media</th><th>Vmax</th><th>Pos</th>
+      </tr></thead><tbody id="lapsTbl"></tbody></table></div>
+      <p class="muted" style="margin-top:8px">Verde = miglior giro · Blu = giro con box · Barrato = giro non valido</p>
+    </div>
+  </section>
+
+  <!-- TRACE -->
+  <section data-tab="trace">
+    <div class="card">
+      <h3>Velocità: giro attuale vs migliore</h3>
+      <div class="legend"><span><i style="background:var(--acc)"></i>Attuale</span><span><i style="background:#9aa5b1"></i>Ultimo</span><span><i style="background:var(--ok)"></i>Migliore</span></div>
+      <canvas id="cSpeed" height="220"></canvas>
+    </div>
+    <div class="card">
+      <h3>Acceleratore e freno</h3>
+      <canvas id="cPed" height="150"></canvas>
+    </div>
+    <div class="card">
+      <h3>Mappa pista</h3>
+      <canvas id="cMap" height="320"></canvas>
+    </div>
+  </section>
+
+  <!-- CLASSIFICA -->
+  <section data-tab="stand">
+    <div class="card">
+      <h3>Classifica</h3>
+      <div class="scroll"><table class="tbl"><thead><tr>
+        <th>Pos</th><th class="left">Pilota</th><th class="left">Classe</th><th>Giri</th><th>Distacco</th><th>Interv.</th><th>Ultimo</th><th>Migliore</th><th>Box</th>
+      </tr></thead><tbody id="standTbl"></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmtLap = t => { if (!t || t <= 0) return '-'; const m = Math.floor(t/60); return m + ':' + (t - m*60).toFixed(3).padStart(6,'0'); };
+const fmtHMS = t => { if (t == null || t < 0) return '-'; t = Math.floor(t); const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = t%60; return (h? h+':' + String(m).padStart(2,'0') : m) + ':' + String(s).padStart(2,'0'); };
+const n = (v, d=1, u='') => v == null ? '-' : (+v).toFixed(d) + (u ? ' <small>'+u+'</small>' : '');
+const POS = ['AS','AD','PS','PD'], POSN = ['Ant. sinistra','Ant. destra','Post. sinistra','Post. destra'];
+
+/* ---- tabs ---- */
+let tab = 'live';
+const wide = () => matchMedia('(min-width:1000px)').matches;
+function setTab(t){
+  tab = t;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('act', b.dataset.t === t));
+  const ovGroup = ['live','tyres','strat'].includes(t);
+  $('main').classList.toggle('ov', ovGroup && wide());
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('show', s.dataset.tab === t || (ovGroup && wide() && s.dataset.g === 'ov')));
+  if (t === 'laps') loadLaps();
+  if (t === 'trace') loadTraces();
+  try { localStorage.setItem('tab', t); } catch(e) {}
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.t));
+addEventListener('resize', () => setTab(tab));
+try { const t = localStorage.getItem('tab'); if (t) setTab(t); else setTab('live'); } catch(e) { setTab('live'); }
+
+/* ---- voce ---- */
+let voice = false, lastAlert = 0, itVoice = null;
+function pickVoice(){ const v = speechSynthesis.getVoices(); itVoice = v.find(x => x.lang && x.lang.startsWith('it')) || null; }
+if ('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+else $('voiceBtn').style.display = 'none';
+function speak(txt, urgent){
+  if (!voice) return;
+  const u = new SpeechSynthesisUtterance(txt); u.lang = 'it-IT'; if (itVoice) u.voice = itVoice; u.rate = 1.08;
+  if (urgent) speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+$('voiceBtn').onclick = () => {
+  voice = !voice; $('voiceBtn').classList.toggle('on', voice); $('voiceBtn').textContent = voice ? '🔊 Voce' : '🔈 Voce';
+  if (voice) speak('Radio attiva. Ti ascolto.');
+};
+
+/* ---- colori temperatura ---- */
+function tcol(t, opt){
+  opt = opt || 90; const d = t - opt;
+  if (d < -25) return '#3f7bf5'; if (d < -12) return '#4fc3f7'; if (d < 10) return '#2ecc71'; if (d < 20) return '#ffcc00'; return '#ff3b3b';
+}
+function bcol(t){ return t < 250 ? '#4fc3f7' : t < 700 ? '#2ecc71' : t < 850 ? '#ffcc00' : '#ff3b3b'; }
+function wcol(w){ return w > 70 ? 'var(--ok)' : w > 40 ? 'var(--acc)' : w > 20 ? 'var(--warn)' : 'var(--crit)'; }
+
+/* ---- render live ---- */
+let L = null;
+function renderLive(d){
+  L = d;
+  $('dot').classList.toggle('on', !!d.connected);
+  $('waitbar').classList.toggle('show', !d.connected);
+  if (d.status) $('waitTxt').textContent = d.status;
+  if (!d.connected){
+    $('sess').textContent = d.status || 'In attesa di Le Mans Ultimate…';
+    renderRadio(d.alerts || []);
+    return;
+  }
+  $('sess').textContent = `${d.sessionName} · ${d.track} · ${d.car}`;
+  $('gear').textContent = d.gear < 0 ? 'R' : d.gear === 0 ? 'N' : d.gear;
+  $('speed').innerHTML = Math.round(d.speed) + ' <small>km/h</small>';
+  $('rpm').innerHTML = Math.round(d.rpm) + ' <small>rpm</small>';
+  $('car').textContent = d.cls || '';
+  $('rpmbar').style.width = d.maxRpm > 0 ? Math.min(100, d.rpm / d.maxRpm * 100) + '%' : '0';
+  $('thr').style.width = (d.thr*100) + '%'; $('brk').style.width = (d.brk*100) + '%';
+  $('pos').textContent = d.place ? 'P' + d.place : '-';
+  $('lap').textContent = (d.lap + 1) + (d.maxLaps > 0 && d.maxLaps < 10000 ? '/' + d.maxLaps : '');
+  $('rem').textContent = d.remaining > 0 ? fmtHMS(d.remaining) : '-';
+  const db = d.deltaBest || 0;
+  $('delta').textContent = (db > 0 ? '+' : db < 0 ? '−' : '±') + Math.abs(db).toFixed(2);
+  $('delta').className = 'big delta ' + (db < -0.005 ? 'neg' : db > 0.005 ? 'pos' : '');
+  $('last').textContent = fmtLap(d.last); $('best').textContent = fmtLap(d.best);
+  $('cur').textContent = fmtLap(d.timeIntoLap);
+  $('gapA').textContent = d.gapAhead > 0 ? '+' + d.gapAhead.toFixed(1) + 's' : '-';
+  $('gapB').textContent = d.gapBehind > 0 ? '−' + d.gapBehind.toFixed(1) + 's' : '-';
+  const st = d.strategy || {};
+  const fpct = d.fuelCap > 0 ? d.fuel / d.fuelCap * 100 : 0;
+  $('fuelTxt').textContent = d.fuel.toFixed(1) + ' L' + (st.lapsFuel != null ? ` · ${st.lapsFuel.toFixed(1)} giri` : '');
+  $('fuelBar').style.width = Math.max(0, Math.min(100, fpct)) + '%';
+  const hasVE = d.ve > 0.01 || st.vePerLap;
+  $('veWrap').style.display = hasVE ? '' : 'none';
+  $('veTxt').textContent = d.ve.toFixed(1) + '%' + (st.lapsVE != null ? ` · ${st.lapsVE.toFixed(1)} giri` : '');
+  $('veBar').style.width = Math.max(0, Math.min(100, d.ve)) + '%';
+  $('socWrap').style.display = d.soc > 0.01 ? '' : 'none';
+  $('socTxt').textContent = d.soc.toFixed(0) + '%'; $('socBar').style.width = Math.max(0, Math.min(100, d.soc)) + '%';
+  $('boxcall').classList.toggle('show', st.lapsLeft != null && st.lapsLeft < 1.2 && !d.inPits);
+  const tags = [];
+  if (d.bias != null) tags.push(['BB ' + d.bias.toFixed(1) + '%']);
+  if (d.tcMax) tags.push(['TC ' + d.tc + '/' + d.tcMax, d.tcOn]);
+  if (d.tcCut) tags.push(['TC cut ' + d.tcCut]);
+  if (d.tcSlip) tags.push(['TC slip ' + d.tcSlip]);
+  if (d.absMax) tags.push(['ABS ' + d.abs + '/' + d.absMax, d.absOn]);
+  if (d.mapMax) tags.push(['Mappa ' + d.map + '/' + d.mapMax]);
+  if (d.migration) tags.push(['Migr. ' + d.migration]);
+  if (d.arbF) tags.push(['ARB ' + d.arbF + '/' + d.arbR]);
+  if (d.limiter) tags.push(['LIMITATORE', true]);
+  if (d.inPits) tags.push(['AI BOX', true]);
+  if (d.lapInvalid) tags.push(['GIRO NON VALIDO', 'red']);
+  if (d.trackLimits) tags.push(['Track limits ' + d.trackLimits, 'red']);
+  if (d.penalties) tags.push(['Penalità ' + d.penalties, 'red']);
+  $('tags').innerHTML = tags.map(([t, on]) => `<span class="tag ${on === 'red' ? 'red' : on ? 'on' : ''}">${t}</span>`).join('') || '<span class="muted">-</span>';
+  renderTyres(d); renderStrat(d); renderRadio(d.alerts || []);
+  if (d.lapsCount !== renderLive.lc){ renderLive.lc = d.lapsCount; if (tab === 'laps') loadLaps(); }
+}
+
+function tyreHint(w, i){
+  const left = i % 2 === 0;
+  const [a, b, c] = w.temp; // sinistra, centro, destra (vista da dietro)
+  const outer = left ? a : c, inner = left ? c : a, edges = (a + c) / 2;
+  const h = [];
+  const spread = inner - outer;
+  if (spread > 12) h.push('troppo camber'); else if (spread < 2) h.push('poco camber');
+  if (b - edges > 4) h.push('pressione alta'); else if (edges - b > 5) h.push('pressione bassa');
+  return h.join(' · ');
+}
+function renderTyres(d){
+  const out = d.wheels.map((w, i) => {
+    const show = w.temp; // sinistra -> destra come sulla vettura vista dall'alto
+    return `<div class="tyre">
+      <div class="name"><span>${POSN[i]}</span><span style="color:${wcol(w.wear)}">${w.wear != null ? w.wear.toFixed(1) + '%' : ''}</span></div>
+      <div class="wearbar"><i style="width:${w.wear}%;background:${wcol(w.wear)}"></i></div>
+      <div class="zones">${show.map(t => `<div class="z" style="background:${tcol(t, w.optimal)}">${Math.round(t)}</div>`).join('')}</div>
+      <div class="meta">
+        <span>Pressione</span><b>${n(w.press, 1)} kPa</b>
+        <span>Carcassa</span><b>${n(w.carcass, 0)}°</b>
+        <span>Freno</span><b style="color:${bcol(w.brake)}">${n(w.brake, 0)}°</b>
+        <span>Altezza</span><b>${n(w.ride, 0)} mm</b>
+      </div>
+      <div class="hint">${w.flat ? '<span class="c-crit">FORATA</span>' : tyreHint(w, i)}</div>
+    </div>`;
+  });
+  $('tyres').innerHTML = out.join('');
+  $('comp').textContent = d.compF ? `Ant: ${d.compF} · Post: ${d.compR}` : '';
+  $('amb').textContent = n(d.ambient, 0) + '°'; $('trk').textContent = n(d.trackTemp, 0) + '°';
+  $('rain').textContent = Math.round((d.rain||0) * 100) + '%'; $('wet').textContent = Math.round((d.wet||0) * 100) + '%';
+  $('water').textContent = n(d.water, 0) + '°'; $('oil').textContent = n(d.oil, 0) + '°';
+}
+
+function renderStrat(d){
+  const s = d.strategy || {};
+  $('sLeft').textContent = s.lapsLeft != null ? s.lapsLeft.toFixed(1) : '-';
+  $('sLeft').className = 'big-strat ' + (s.lapsLeft == null ? '' : s.lapsLeft < 1.5 ? 'c-crit' : s.lapsLeft < 3 ? 'c-warn' : 'c-ok');
+  $('sPit').textContent = s.pitLap != null ? s.pitLap : '-';
+  $('sLimit').textContent = s.limit ? `Limite attuale: ${s.limit}.` : 'Servono almeno 1-2 giri completi (senza box) per i calcoli.';
+  $('sFpl').innerHTML = n(s.fuelPerLap, 2, 'L');
+  $('sVpl').innerHTML = n(s.vePerLap, 2, '%');
+  $('sLF').textContent = s.lapsFuel != null ? s.lapsFuel.toFixed(1) : '-';
+  $('sLV').textContent = s.lapsVE != null ? s.lapsVE.toFixed(1) : '-';
+  $('sToGo').textContent = s.lapsToGo != null ? s.lapsToGo.toFixed(1) : '-';
+  $('sStops').textContent = s.stops != null ? s.stops : '-';
+  $('sNeed').innerHTML = n(s.fuelToEnd, 1, 'L');
+  $('sAdd').innerHTML = n(s.fuelToAdd, 1, 'L');
+  $('sVeNeed').innerHTML = s.veToEnd != null ? n(s.veToEnd, 0, '%') : '-';
+  $('sAvg').textContent = fmtLap(s.avgLap);
+  $('sSave').textContent = s.fuelTarget ? `Per arrivare senza sosta: consuma al massimo ${s.fuelTarget.toFixed(2)} L/giro.` : '';
+  const wp = s.wearPerLap, we = s.wearAtStintEnd;
+  $('wearTbl').innerHTML =
+    `<tr><td class="left">Attuale</td>${d.wheels.map(w => `<td style="color:${wcol(w.wear)}">${n(w.wear,1)}%</td>`).join('')}</tr>` +
+    `<tr><td class="left">Per giro</td>${[0,1,2,3].map(i => `<td>${wp ? wp[i].toFixed(2) + '%' : '-'}</td>`).join('')}</tr>` +
+    `<tr><td class="left">Fine stint</td>${[0,1,2,3].map(i => `<td style="color:${we ? wcol(we[i]) : ''}">${we ? Math.max(0, we[i]).toFixed(0) + '%' : '-'}</td>`).join('')}</tr>`;
+}
+
+function renderRadio(al){
+  if (!al.length) return;
+  $('radio').innerHTML = al.slice().reverse().map(a => `<div class="msg ${a.level}"><time>${a.t}</time><span>${a.text}</span></div>`).join('');
+  const fresh = al.filter(a => a.id > lastAlert);
+  if (lastAlert && fresh.length) fresh.forEach(a => speak(a.text, a.level === 'crit'));
+  lastAlert = Math.max(lastAlert, ...al.map(a => a.id));
+}
+
+/* ---- classifica ---- */
+function renderStand(rows){
+  if (tab !== 'stand') return;
+  const gap = (t, l) => l > 0 ? `+${l} g` : t > 0 ? '+' + t.toFixed(1) : '-';
+  $('standTbl').innerHTML = rows.map(r => `<tr class="${r.me ? 'me' : ''}">
+    <td>${r.pos}</td><td class="left">${esc(r.name)}</td><td class="left">${esc(r.cls)}</td><td>${r.laps}</td>
+    <td>${r.pos === 1 ? 'Leader' : gap(r.gapLeader, r.lapsLeader)}</td><td>${r.pos === 1 ? '-' : gap(r.gapNext, r.lapsNext)}</td>
+    <td>${fmtLap(r.last)}</td><td>${fmtLap(r.best)}</td><td>${r.pit ? 'BOX' : r.stops}</td></tr>`).join('');
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---- giri ---- */
+async function loadLaps(){
+  try {
+    const laps = await (await fetch('/api/laps')).json();
+    const valid = laps.filter(l => l.time && !l.invalid && !l.pit);
+    const best = valid.length ? Math.min(...valid.map(l => l.time)) : null;
+    $('lapsTbl').innerHTML = laps.slice().reverse().map(l => {
+      const cls = l.invalid ? 'inv' : l.pit ? 'pit' : (l.time === best ? 'best' : '');
+      const dlt = best && l.time ? (l.time - best) : null;
+      const avgT = l.tyreAvg ? l.tyreAvg.reduce((a, b) => a + b, 0) / 4 : null;
+      return `<tr class="${cls}"><td>${l.lap}</td><td>${fmtLap(l.time)}</td><td>${dlt != null ? (dlt === 0 ? '—' : '+' + dlt.toFixed(3)) : '-'}</td>
+        <td>${l.fuel != null ? l.fuel.toFixed(2) : '-'}</td><td>${l.ve != null ? l.ve.toFixed(2) : '-'}</td>
+        ${[0,1,2,3].map(i => `<td>${l.wear ? l.wear[i].toFixed(2) : '-'}</td>`).join('')}
+        <td>${avgT != null ? avgT.toFixed(0) + '°' : '-'}</td><td>${l.maxSpeed != null ? l.maxSpeed.toFixed(0) : '-'}</td><td>${l.place || '-'}</td></tr>`;
+    }).join('') || '<tr><td colspan="12" class="left muted">Nessun giro completato.</td></tr>';
+  } catch(e) {}
+}
+
+/* ---- trace ---- */
+let TR = null;
+async function loadTraces(){
+  try { TR = await (await fetch('/api/traces')).json(); drawTraces(); } catch(e) {}
+}
+function setupCanvas(c){
+  const dpr = devicePixelRatio || 1, w = c.clientWidth, h = +c.getAttribute('height');
+  c.width = w * dpr; c.height = h * dpr; c.style.height = h + 'px';
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+function plot(g, w, h, data, idx, maxV, color, len, lw=1.6, minV=0){
+  if (!data || data.length < 2) return;
+  g.strokeStyle = color; g.lineWidth = lw; g.beginPath();
+  data.forEach((p, k) => { const x = 34 + p[0] / len * (w - 40), y = h - 18 - (p[idx] - minV) / (maxV - minV) * (h - 28); k ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.stroke();
+}
+function axes(g, w, h, maxV, step, unit, len){
+  g.strokeStyle = '#232a33'; g.fillStyle = '#6b7785'; g.font = '10px system-ui'; g.lineWidth = 1;
+  for (let v = 0; v <= maxV; v += step){ const y = h - 18 - v / maxV * (h - 28); g.beginPath(); g.moveTo(34, y); g.lineTo(w - 6, y); g.stroke(); g.fillText(v + (unit||''), 2, y + 3); }
+  for (let km = 0; km <= len; km += len > 8000 ? 2000 : 1000){ const x = 34 + km / len * (w - 40); g.fillText((km/1000) + 'km', x - 8, h - 4); }
+}
+function drawTraces(){
+  if (!TR) return;
+  const len = TR.trackLen || Math.max(...[TR.current, TR.last, TR.best].flat().map(p => p[0]), 1000);
+  let [g, w, h] = setupCanvas($('cSpeed'));
+  const vmax = Math.max(100, ...[TR.current, TR.last, TR.best].flat().map(p => p[1])) * 1.05;
+  axes(g, w, h, Math.ceil(vmax / 50) * 50, 50, '', len);
+  plot(g, w, h, TR.best, 1, Math.ceil(vmax / 50) * 50, '#2ecc71', len, 2);
+  plot(g, w, h, TR.last, 1, Math.ceil(vmax / 50) * 50, '#9aa5b1', len, 1.2);
+  plot(g, w, h, TR.current, 1, Math.ceil(vmax / 50) * 50, '#ffcc00', len, 2);
+  [g, w, h] = setupCanvas($('cPed'));
+  axes(g, w, h, 100, 50, '%', len);
+  const src = TR.current.length > 20 ? TR.current : TR.last;
+  plot(g, w, h, src.map(p => [p[0], p[2] * 100]), 1, 100, '#2ecc71', len, 1.5);
+  plot(g, w, h, src.map(p => [p[0], p[3] * 100]), 1, 100, '#ff3b3b', len, 1.5);
+  if (TR.best.length) plot(g, w, h, TR.best.map(p => [p[0], p[3] * 100]), 1, 100, 'rgba(255,59,59,.35)', len, 1);
+  [g, w, h] = setupCanvas($('cMap'));
+  const pts = TR.map.length > 20 ? TR.map.map(p => [p[1], p[2]]) : (TR.last.length ? TR.last : TR.current).map(p => [p[6], p[7]]);
+  if (pts.length > 10){
+    const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+    const sc = Math.min((w - 20) / (maxX - minX || 1), (h - 20) / (maxZ - minZ || 1));
+    const ox = (w - (maxX - minX) * sc) / 2, oz = (h - (maxZ - minZ) * sc) / 2;
+    const P = p => [ox + (p[0] - minX) * sc, oz + (maxZ - p[1]) * sc];
+    g.strokeStyle = '#3a4552'; g.lineWidth = 6; g.lineJoin = 'round'; g.beginPath();
+    pts.forEach((p, k) => { const [x, y] = P(p); k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); g.stroke();
+    if (L && L.connected){ const [x, y] = P([L.posX, L.posZ]); g.fillStyle = '#ffcc00'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); }
+  } else { g.fillStyle = '#6b7785'; g.font = '13px system-ui'; g.fillText('La mappa si disegna dopo il primo giro.', 12, 24); }
+}
+setInterval(() => { if (tab === 'trace') loadTraces(); }, 1000);
+
+/* ---- telefono / QR ---- */
+async function showPhone(){
+  $('modal').classList.add('show');
+  let info = {urls: []};
+  try { info = await (await fetch('/api/info')).json(); } catch(e) {}
+  const here = location.hostname;
+  const isLocal = here === 'localhost' || here === '127.0.0.1';
+  const url = isLocal ? (info.urls[0] || '') : location.origin;
+  $('qrUrl').textContent = url || 'Nessuna rete trovata: collega il PC al Wi-Fi/LAN';
+  $('qrOther').innerHTML = info.urls.length > 1 ? 'Se non si apre prova: ' + info.urls.slice(1).map(esc).join(' · ') : '';
+  $('qr').innerHTML = '';
+  if (!url) return;
+  const draw = () => { try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createSvgTag({cellSize: 6, margin: 0, scalable: true}); } catch(e) { $('qr').style.display = 'none'; } };
+  if (window.qrcode) return draw();
+  const sc = document.createElement('script');
+  sc.src = '/qrcode.js';
+  sc.onload = draw; sc.onerror = () => { $('qr').style.display = 'none'; };
+  document.head.appendChild(sc);
+}
+$('phoneBtn').onclick = showPhone;
+if (!(location.hostname === 'localhost' || location.hostname === '127.0.0.1')) $('phoneBtn').style.display = 'none';
+
+/* ---- connessione ---- */
+let es;
+function connect(){
+  es = new EventSource('/stream');
+  es.addEventListener('live', e => renderLive(JSON.parse(e.data)));
+  es.addEventListener('standings', e => renderStand(JSON.parse(e.data)));
+  es.onerror = () => { $('dot').classList.remove('on'); $('sess').textContent = 'Connessione al PC persa, riprovo…';
+    $('waitbar').classList.add('show'); $('waitTxt').textContent = 'Non raggiungo il PC: LMU Ingegnere è aperto? Stessa rete Wi-Fi?'; };
+}
+connect();
+</script>
+</body>
+</html>
