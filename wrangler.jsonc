@@ -1,7 +1,7 @@
 {
   // LMU Lab - server della squadra su Cloudflare (piano gratuito)
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "lmu-lab",
+  "name": "dark-haze-8383", // lo stesso nome del Worker già creato su Cloudflare
   "main": "src/index.js",
   "compatibility_date": "2025-11-01",
   "workers_dev": true,

@@ -12,12 +12,12 @@ Telemetria e ingegneria di gara per Le Mans Ultimate: sito per telefono, tablet 
 
 ## Pubblicazione
 
-Collegando questo repository a Cloudflare (Workers & Pages, Import a repository) ogni modifica viene pubblicata da sola.
+Il Worker `dark-haze-8383` su Cloudflare è collegato a questo repository (Settings, Builds): ogni modifica su `main` viene pubblicata da sola.
 Il server chiede un segreto `SETUP_CODE` (Cloudflare, Settings, Variables and Secrets): è il codice per creare la squadra la prima volta.
 
 ## Crediti
 
 - Volante 3D: «Race Steering wheel - Lamborghini Essenza SCV12» di SDC PERFORMANCE™ (https://sketchfab.com/Lambo_SC04), da Sketchfab, licenza CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modificato per LMU Lab: alleggerito, logo e schermo originali tolti, display e luci con i dati dal vivo.
-- Caratteri Barlow Condensed, Inter e JetBrains Mono: SIL Open Font License 1.1.
-- Tracciati: dati aperti f1-circuits (licenza MIT).
+- Caratteri Barlow Condensed, Inter e JetBrains Mono: SIL Open Font License 1.1 (testi in `LICENZE/`).
+- Tracciati: dati aperti f1-circuits di Tomislav Bacinger, licenza MIT (testo in `LICENZE/`).
 - Generatore di codici QR nel programma per il PC: Kazuhiko Arase, licenza MIT.

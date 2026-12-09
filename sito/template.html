@@ -822,6 +822,22 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .chan{columns:2;column-gap:28px;margin:0;padding-left:20px;color:var(--ink2);font-size:17px}
 .chan li{margin-bottom:6px;break-inside:avoid}
 @media (max-width:899px){.cog{grid-template-columns:minmax(0,1fr)}}
+.tmbox{gap:10px}
+.tmf{display:grid;gap:10px}
+.tmf input,.tmc input{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--ln);background:#0b0c0e;color:#fff;padding:0 12px;font-size:16px}
+.tmf input:focus,.tmc input:focus{outline:2px solid #fff;outline-offset:1px}
+.btn.pri{background:#fff;color:#000}.btn.red{background:var(--red);color:#fff}
+.tmm{margin:0;padding:10px 12px;border-radius:12px;font-size:15px}.tmm.bad{background:rgba(255,69,58,.16);color:#FF8A80}.tmm.good{background:rgba(48,209,88,.14);color:#7CE59A}
+.tmwho{margin:0;color:var(--ink2)}
+.tmout{display:grid;gap:8px;padding:12px;border-radius:14px;background:var(--t2);font-size:15px;color:var(--ink2)}
+.tmout p{margin:0}.tmout b{color:#fff}.tmout .btn,.tml .btn{background:var(--t3)}
+.tmc{display:grid;gap:4px}.tmcr{display:flex;gap:8px}.tmcr input{font-family:"JetBrains Mono",monospace;font-size:14px}
+.tml{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.tml li{display:grid;gap:4px;padding:10px 12px;border-radius:12px;background:var(--t2)}
+.tmn{display:flex;align-items:center;gap:8px}.tmn i{width:9px;height:9px;border-radius:50%;background:#55585F}.tmn i.on{background:var(--grn)}
+.tml small{color:var(--ink3);font-size:14px}
+.tma{display:flex;gap:6px;flex-wrap:wrap}.tma .btn{min-height:36px;padding:0 12px;font-size:14px}
+.tmadd{grid-template-columns:minmax(0,1fr) auto;align-items:end}
 @media (max-width:520px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.flow div:nth-child(2)::after{display:none}.chan{columns:1}}
 </style>
 <div class="cog">
@@ -835,7 +851,8 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 </ol>
 </article>
 <div style="display:flex;flex-direction:column;gap:10px">
-<article class="tl" aria-label="Stato"><span class="lb">Stato</span><div class="stat"><div><span>Programma per il PC</span><b class="grn">Pronto</b></div><div><span>Server della squadra</span><b class="yel">Da attivare</b></div><div><span>Dati in questa pagina</span><b>Simulati</b></div></div></article>
+<article class="tl tmbox" id="tmBox" hidden aria-label="Server della squadra"></article>
+<article class="tl" aria-label="Stato"><span class="lb">Stato</span><div class="stat"><div><span>Programma per il PC</span><b class="grn">Pronto</b></div><div><span>Server della squadra</span><b class="yel" id="srvSt">Da attivare</b></div><div><span>Dati in questa pagina</span><b>Simulati</b></div></div></article>
 <article class="tl" aria-label="Cosa arriva dal gioco"><span class="lb">Cosa arriva dal gioco</span>
 <ul class="chan"><li>Posizione 3D di tutte le auto</li><li>Velocità, marcia, giri motore</li><li>Gas, freno e sterzo</li><li>Gomme: temperature, pressioni, usura</li><li>Freni: temperature e usura</li><li>Danni: 8 zone, ala, sospensioni, aerodinamica</li><li>Carburante ed energia virtuale</li><li>Motore, ibrido ed elettronica</li><li>Tempi, settori, classifica e soste</li><li>Bandiere e meteo</li></ul>
 <p class="note" style="margin:4px 0 0">Il programma legge solo i dati del gioco: niente password e niente file personali.</p></article>
