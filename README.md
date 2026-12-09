@@ -3,6 +3,7 @@
 Telemetria e ingegneria di gara per Le Mans Ultimate: sito per telefono, tablet e PC (italiano e inglese), server della squadra su Cloudflare e programma per il PC che legge i dati del gioco.
 
 Sito: https://dark-haze-8383.giuseppe-pasculli.workers.dev/
+Ultimo aggiornamento: 9 dicembre 2026.
 
 ## Cartelle
 
