@@ -93,6 +93,7 @@ type Engineer struct {
 	frame                          *Frame
 	csvPath                        string
 	sessDir                        string
+	started                        time.Time // inizio della sessione, per la squadra
 }
 
 func NewEngineer(sessDir string) *Engineer {
@@ -140,6 +141,7 @@ func (e *Engineer) Update(f *Frame) {
 		e.reset()
 		e.alerts, e.seq = alerts, seq
 		e.track, e.car = f.Track, f.Car
+		e.started = time.Now()
 		os.MkdirAll(e.sessDir, 0o755)
 		name := time.Now().Format("20060102_1504") + "_" + safeName(f.Track)
 		e.csvPath = filepath.Join(e.sessDir, name+".csv")
@@ -248,6 +250,7 @@ func (e *Engineer) closeLap(c *curLap, f *Frame, lapTime F) {
 		}
 	}
 	e.laps = append(e.laps, l)
+	teamLapDone(l, f, e.started)
 	if isBest && len(e.traceLast) > 0 {
 		e.traceBest = e.traceLast
 	}

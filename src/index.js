@@ -7,7 +7,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 
-const VERSION = "3.0";
+const VERSION = "3.1";
 const DAY_BUDGET = 100000; // richieste gratuite al giorno (Durable Objects, piano Free)
 const TOKEN_DAYS = 180;
 const TRACE_KEEP = 150; // giri con traccia conservati per pilota (oltre ai migliori)
@@ -436,7 +436,8 @@ export class Hub extends DurableObject {
     const q = url.searchParams.get("driver") || String(me.id);
     const all = q === "all";
     const did = all ? 0 : +q;
-    if ((all || did !== me.id) && me.role !== "admin") return fail(403, "Puoi vedere solo la tua diretta.");
+    // tutta la squadra può guardare la diretta di tutti
+    if (!all && !(did > 0 && this.sql.exec("SELECT 1 FROM drivers WHERE id=?", did).toArray().length)) return fail(404, "Pilota non trovato.");
     const pair = new WebSocketPair();
     const tags = all ? ["view", "v:all"] : ["view", "v:" + did];
     this.ctx.acceptWebSocket(pair[1], tags);

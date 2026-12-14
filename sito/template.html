@@ -804,6 +804,66 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class="tab" data-t="classi"><div class="tvs" id="cCls"></div><p class="note">Una sagoma vista dall'alto per ogni categoria, disegnata per LMU Lab, con le stesse 8 zone di danno usate dal gioco.</p></div>
 </section>
 
+<section class="view" id="v-diretta" aria-label="Diretta della squadra">
+<style>
+.drtop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+#drSel{display:flex;gap:8px;flex-wrap:wrap}
+#drSel .chip i{width:10px;height:10px;border-radius:50%}
+#drSel .chip[aria-pressed="true"]{background:#fff;color:#000}
+.drmsg{margin:0;padding:18px;border-radius:16px;background:var(--t1);font-size:18px;color:var(--ink2)}
+.drmsg a{color:#fff}
+.drhd{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:12px 16px;border-radius:16px;background:var(--t1);margin-bottom:10px}
+.drhd b{font:700 28px/1 "Barlow Condensed",sans-serif}
+.drhd span{color:var(--ink2);font-size:16px}
+.drhd .drfl{padding:4px 10px;border-radius:999px;background:#FFD60A;color:#000;font-weight:700;font-size:14px}
+.drhd .drfl.box{background:#64A8FF}
+.drw2{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.drc{display:flex;flex-direction:column;gap:8px;min-width:0}
+.drdl{font:700 64px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.drg2,.drg3{display:grid;gap:6px}
+.drg2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.drg3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.drg2>div,.drg3>div{background:var(--t2);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.drg2 b,.drg3 b{font:700 22px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drw{margin:0;padding:8px 12px;border-radius:12px;background:rgba(255,69,58,.16);color:#FF8A80;font-weight:600}
+.drsp{display:flex;gap:6px 10px;align-items:baseline;flex-wrap:wrap}
+.drsp .big{font-size:58px}
+.drsp .lb2{margin-right:14px}
+.drst{position:relative}
+.drst i{position:absolute;top:0;background:#64A8FF}
+.drtags{display:flex;gap:6px;min-height:28px;flex-wrap:wrap}
+.drtags span{padding:4px 10px;border-radius:999px;background:#FFD60A;color:#000;font-weight:700;font-size:14px}
+.drtags span.b{background:#64A8FF}
+.drty{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.drty .tq{gap:2px}
+.drty .tq b{font:700 32px/1 "Barlow Condensed",sans-serif}
+.drz{display:flex;gap:4px;margin:2px 0}
+.drz i{font-style:normal;font:700 15px/1 "Barlow Condensed",sans-serif;padding:5px 7px;border-radius:6px;color:#000;text-decoration:none}
+.dral{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.dral li{padding:8px 10px;border-radius:10px;background:var(--t2);font-size:15px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:baseline}
+.dral li .m{font-size:13px;color:var(--ink3)}
+.dral li.warn{box-shadow:inset 3px 0 0 #FFD60A}
+.dral li.crit{box-shadow:inset 3px 0 0 #FF453A}
+#drStand{max-height:420px}
+@media (max-width:1199px){.drw2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:699px){.drw2{grid-template-columns:minmax(0,1fr)}.drdl{font-size:56px}.drsp .big{font-size:50px}}
+</style>
+<div class="drtop"><div id="drSel" role="group" aria-label="Pilota da guardare"></div></div>
+<p class="drmsg" id="drMsg">Mi collego al server della squadra…</p>
+<div id="drBody" hidden>
+<div class="drhd" id="drHead"></div>
+<div class="drw2">
+<article class="tl" aria-label="Tempi"><span class="lb">Tempi</span><div class="drc" id="drTimes"></div></article>
+<article class="tl" aria-label="Guida"><span class="lb">Guida</span><div class="drc" id="drDrive"></div></article>
+<article class="tl" aria-label="Gomme"><span class="lb">Gomme</span><div class="drc" id="drTyre"></div></article>
+<article class="tl" aria-label="Carburante ed energia"><span class="lb">Carburante ed energia</span><div class="drc" id="drEn"></div></article>
+<article class="tl" aria-label="Auto e meteo"><span class="lb">Auto e meteo</span><div class="drc" id="drEl"></div></article>
+<article class="tl" aria-label="Classifica"><span class="lb">Classifica</span><ul class="vstand" id="drStand"></ul></article>
+<article class="tl" aria-label="Messaggi dell'ingegnere"><span class="lb">Messaggi dell'ingegnere</span><ul class="dral" id="drAl"></ul></article>
+</div>
+</div>
+</section>
+
 <section class="view" id="v-collega" aria-label="Collega il PC">
 <style>
 .cog{display:grid;gap:10px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
@@ -838,6 +898,9 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .tml small{color:var(--ink3);font-size:14px}
 .tma{display:flex;gap:6px;flex-wrap:wrap}.tma .btn{min-height:36px;padding:0 12px;font-size:14px}
 .tmadd{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:#fff}a.btn.pri{color:#000}
+.dlb{margin-top:10px;width:max-content}
+.tml .tmn a.btn{margin-left:auto;min-height:34px;padding:0 12px;font-size:14px}
 @media (max-width:520px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.flow div:nth-child(2)::after{display:none}.chan{columns:1}}
 </style>
 <div class="cog">
@@ -845,9 +908,9 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class="flow" aria-label="Percorso dei dati"><div>LMU<small>sul PC</small></div><div>LMU Ingegnere<small>programma</small></div><div>Server<small>della squadra</small></div><div>Telefono e PC<small>questo sito</small></div></div>
 <ol class="steps">
 <li><div><b>Attiva la telemetria in LMU</b><p>In Impostazioni, Gameplay, metti «Enable Plugins» su ON. Si fa una volta sola.</p></div></li>
-<li><div><b>Avvia LMU Ingegnere sul PC</b><p>Il programma già pronto legge i dati del gioco 20 volte al secondo e parte da solo con Windows.</p></div></li>
-<li><div><b>Attiva il server della squadra</b><p>Un server sempre acceso su Cloudflare, con il piano gratuito, riceve i dati di tutti e li salva. Si pubblica dal PC con un clic.</p></div></li>
-<li><div><b>Apri il sito dal telefono, dal tablet o dal PC</b><p>Ogni pilota entra con nome e PIN e vede live, auto, mappa 3D, analisi e strategia.</p></div></li>
+<li><div><b>Scarica LMU Ingegnere sul PC</b><p>Il programma legge i dati del gioco 50 volte al secondo e parte da solo con Windows. Se Windows avvisa, premi «Ulteriori informazioni» e poi «Esegui comunque».</p><a class="btn pri dlb" href="download/LMU_Ingegnere.exe" download>Scarica per Windows</a></div></li>
+<li><div><b>Collega il programma alla squadra</b><p>Nel programma premi «Squadra» e scrivi nome e PIN. Si fa una volta sola: da lì manda la diretta e i giri al server della squadra.</p></div></li>
+<li><div><b>Guarda la diretta dal telefono, dal tablet o dal PC</b><p>Entra qui con nome e PIN e apri «Diretta»: vedi i dati veri di chi sta guidando.</p></div></li>
 </ol>
 </article>
 <div style="display:flex;flex-direction:column;gap:10px">
@@ -874,6 +937,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class="shbg" data-close></div>
 <div class="shc" role="dialog" aria-modal="true" aria-label="Altre sezioni">
 <div class="shh"><b>Altre sezioni</b><button type="button" class="ib" data-close aria-label="Chiudi"><svg viewBox="0 0 18 18"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+<a href="#diretta" data-v="diretta"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M4.9 4.9a10 10 0 000 14.2M19.1 4.9a10 10 0 010 14.2"/></svg>Diretta della squadra<small>I dati veri di chi sta guidando</small></a>
 <a href="#squadra" data-v="squadra"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.3"/><circle cx="17.2" cy="9.6" r="2.6"/><path d="M2.8 19.5c.3-3.6 2.8-5.6 6.2-5.6s5.9 2 6.2 5.6M15.6 14.4c2.9-.4 5.1 1.2 5.6 4.6"/></svg>Squadra<small>Piloti online, classifica interna, setup</small></a>
 <a href="#circuiti" data-v="circuiti"><svg viewBox="0 0 24 24"><path d="M5.5 18.5c-3-2.4-2-7.3 1.6-7.3h5.2c2.3 0 2.4-3.1.4-3.9-1.8-.8-1.2-3.4.9-3.4h3.3c3.3 0 5.4 3.1 4.4 6.4l-1.8 5.9c-.7 2.1-2.4 3.3-4.6 3.3H8.6c-1.2 0-2.2-.4-3.1-1z"/></svg>Circuiti e auto<small>Tutte le piste e le auto, DLC compresi</small></a>
 <a href="#collega" data-v="collega"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="9" rx="1.5"/><path d="M7 17h5M9.5 13v4"/><rect x="17" y="9" width="4.5" height="11" rx="1.2"/></svg>Collega il PC<small>Come arrivano i dati veri di LMU</small></a>

@@ -1,6 +1,6 @@
 // ---------- server della squadra: crea la squadra, entra, piloti e codice per il PC ----------
 // Si accende solo quando il sito è servito dal server della squadra (risponde api/status).
-const TM = {on: false, st: null, tok: '', me: null, team: '', drv: [], msg: '', ok: '', out: null, busy: false, del: -1};
+const TM = {ready: false, on: false, st: null, tok: '', me: null, team: '', drv: [], msg: '', ok: '', out: null, busy: false, del: -1};
 const tmTok = v => { try { if (v === undefined) return localStorage.getItem('lmulab.tok') || ''; if (v) localStorage.setItem('lmulab.tok', v); else localStorage.removeItem('lmulab.tok'); } catch (e) {} return v || ''; };
 async function tmApi(path, opt){
   const o = opt || {}, h = {'content-type': 'application/json'};
@@ -12,12 +12,21 @@ async function tmApi(path, opt){
   return j;
 }
 async function tmInit(){
+  await tmStart();
+  TM.ready = true;
+  if (view === 'diretta') drOpen();
+}
+async function tmStart(){
   try { const r = await fetch('api/status', {cache: 'no-store'}); if (!r.ok) return; const j = await r.json(); if (!j || typeof j.setup !== 'boolean') return; TM.on = true; TM.st = j; TM.team = j.team || ''; } catch (e) { return; }
   TM.tok = tmTok();
   if (TM.tok && TM.st.setup){ try { const j = await tmApi('api/me'); TM.me = j.me; TM.team = j.team; } catch (e) { TM.tok = tmTok(''); TM.me = null; } }
   if (TM.me) await tmLoad();
   tmDraw();
-  setInterval(() => { if (TM.me && view === 'collega' && !TM.busy) tmLoad().then(tmDraw); }, 10000);
+  setInterval(() => {
+    if (!TM.me || TM.busy) return;
+    if (view === 'collega') tmLoad().then(tmDraw);
+    else if (view === 'diretta') tmLoad().then(() => { if (view === 'diretta') drChips(); });
+  }, 10000);
 }
 async function tmLoad(){ try { TM.drv = await tmApi('api/drivers'); } catch (e) { TM.msg = e.message; } }
 const tmAgo = t => { if (!t) return "mai"; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "adesso" : m < 60 ? m + ' min fa' : m < 1440 ? Math.round(m / 60) + ' ore fa' : Math.round(m / 1440) + ' giorni fa'; };
@@ -46,10 +55,11 @@ function tmDraw(){
     h = '<div class="row sb"><span class="lb">Squadra ' + esc(TM.team) + '</span><button type="button" class="btn" id="tmOut">Esci</button></div>' +
       '<p class="tmwho"><b>' + esc(TM.me.name) + '</b> · ' + (adm ? "amministratore" : "pilota") + '</p>' + note +
       (TM.out ? TM.out : '') +
-      '<button type="button" class="btn" id="tmPc">Il mio codice per il PC</button>' +
+      '<p class="note" style="margin:0">Sul PC: scarica LMU Ingegnere, aprilo, premi «Squadra» e scrivi il tuo nome e il PIN. Poi guarda tutto in <a href="#diretta">Diretta</a>.</p>' +
+      '<div class="row"><a class="btn pri" href="download/LMU_Ingegnere.exe" download>Scarica LMU Ingegnere</a><button type="button" class="btn" id="tmPc">Il mio codice per il PC</button></div>' +
       '<span class="lb2">Piloti</span><ul class="tml">' + TM.drv.map(d => {
         const L = d.live, on = d.online;
-        return '<li><div class="tmn"><i class="' + (on ? 'on' : '') + '"></i><b>' + esc(d.name) + '</b>' + (d.role === 'admin' ? ' <small>amministratore</small>' : '') + '</div>' +
+        return '<li><div class="tmn"><i class="' + (on ? 'on' : '') + '"></i><b>' + esc(d.name) + '</b>' + (d.role === 'admin' ? ' <small>amministratore</small>' : '') + (on ? '<a class="btn" href="#diretta" data-drv="' + d.id + '">Diretta</a>' : '') + '</div>' +
           '<small>' + (L ? esc(L.track || '') + ' · ' + esc(L.car || '') + ' · giro ' + (L.lap || 0) + (L.best ? ' · migliore ' + lt(L.best) : '') : on ? 'Programma acceso, in attesa del gioco' : 'Ultima volta: ' + tmAgo(d.lastSeen)) + '</small>' +
           (adm && d.id !== TM.me.id ? '<div class="tma"><button type="button" class="btn" data-act="pin" data-id="' + d.id + '">Nuovo PIN</button><button type="button" class="btn" data-act="pc-code" data-id="' + d.id + '">Codice PC</button><button type="button" class="btn ' + (TM.del === d.id ? 'red' : '') + '" data-act="del" data-id="' + d.id + '">' + (TM.del === d.id ? 'Conferma: elimina' : 'Elimina') + '</button></div>' : '') + '</li>';
       }).join('') + '</ul>' +
@@ -68,13 +78,14 @@ function tmBind(){
     e.preventDefault(); const f = e.target, v = n => (f.elements[n] ? f.elements[n].value.trim() : '');
     if (f.id === 'tmSetup') tmDo(async () => { const j = await tmApi('api/setup', {body: {code: v('code'), team: v('team'), name: v('name'), pin: v('pin')}}); TM.tok = tmTok(j.token); TM.me = j.me; TM.st.setup = true; TM.team = v('team'); TM.ok = 'Squadra creata. Ora aggiungi i piloti.'; await tmLoad(); });
     if (f.id === 'tmLogin') tmDo(async () => { const j = await tmApi('api/login', {body: {name: v('name'), pin: v('pin')}}); TM.tok = tmTok(j.token); TM.me = j.me; await tmLoad(); });
-    if (f.id === 'tmAdd') tmDo(async () => { const j = await tmApi('api/drivers', {body: {name: v('name')}}); TM.out = '<div class="tmout"><p><b>' + esc(j.driver.name) + '</b> aggiunto. Mandagli il PIN per entrare e il codice da incollare nel programma sul PC: si vedono solo adesso.</p>' + tmCopy('PIN', j.pin) + tmCopy('Codice per il PC', j.pc.code) + '</div>'; await tmLoad(); });
+    if (f.id === 'tmAdd') tmDo(async () => { const j = await tmApi('api/drivers', {body: {name: v('name')}}); TM.out = '<div class="tmout"><p><b>' + esc(j.driver.name) + '</b> aggiunto. Mandagli nome e PIN: li scrive nel programma sul PC (pulsante «Squadra») e qui nel sito per entrare. Il PIN si vede solo adesso.</p>' + tmCopy('PIN', j.pin) + tmCopy('Oppure il codice per il PC', j.pc.code) + '</div>'; await tmLoad(); });
   });
   box.addEventListener('click', e => {
+    const a = e.target.closest('a[data-drv]'); if (a){ DR.did = +a.dataset.drv; return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.copy != null){ const val = b.dataset.copy; try { navigator.clipboard.writeText(val).then(() => { b.textContent = 'Copiato'; }, () => { const i = b.previousElementSibling; if (i){ i.focus(); i.select(); } }); } catch (x) { const i = b.previousElementSibling; if (i){ i.focus(); i.select(); } } return; }
     if (b.id === 'tmOut'){ TM.tok = tmTok(''); TM.me = null; TM.out = null; TM.drv = []; tmDraw(); return; }
-    if (b.id === 'tmPc') return tmDo(async () => { const j = await tmApi('api/pc-code'); TM.out = '<div class="tmout"><p>Incolla questo codice in LMU Ingegnere sul tuo PC: collega il programma alla squadra. Non darlo ad altri.</p>' + tmCopy('Codice per il PC', j.code) + '</div>'; });
+    if (b.id === 'tmPc') return tmDo(async () => { const j = await tmApi('api/pc-code'); TM.out = '<div class="tmout"><p>Nel programma sul PC premi «Squadra»: scrivi nome e PIN, oppure incolla questo codice. Non darlo ad altri.</p>' + tmCopy('Codice per il PC', j.code) + '</div>'; });
     const id = +b.dataset.id, act = b.dataset.act; if (!act) return;
     const d = TM.drv.find(x => x.id === id); if (!d) return;
     if (act === 'del'){

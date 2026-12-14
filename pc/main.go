@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +23,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const version = "2.0"
+const version = "2.1"
 
 var (
 	eng       *Engineer
@@ -32,6 +34,28 @@ var (
 
 func setStatus(s string) { statusMu.Lock(); statusTxt = s; statusMu.Unlock() }
 func getStatus() string  { statusMu.Lock(); defer statusMu.Unlock(); return statusTxt }
+
+// localReq: richiesta fatta dalla pagina del programma aperta su questo PC
+// (non da un altro dispositivo né da un altro sito aperto nel browser)
+func localReq(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+		return false
+	}
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") && r.Method == http.MethodPost {
+		return false
+	}
+	if o := r.Header.Get("Origin"); o != "" {
+		u, err := url.Parse(o)
+		if err != nil || (u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1" && u.Hostname() != "::1") {
+			return false
+		}
+	}
+	return true
+}
 
 func exeDir() string {
 	p, err := os.Executable()
@@ -131,6 +155,38 @@ func routes() http.Handler {
 	}))
 	mux.HandleFunc("/api/live", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, eng.Live(getStatus())) })
 	mux.HandleFunc("/api/standings", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, eng.StandingsOut()) })
+	mux.HandleFunc("/api/team", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && !localReq(r) {
+			http.Error(w, "solo dal PC dove gira il programma", http.StatusForbidden)
+			return
+		}
+		switch r.Method {
+		case http.MethodPost:
+			var b struct {
+				Code   string `json:"code"`
+				Server string `json:"server"`
+				Name   string `json:"name"`
+				Pin    string `json:"pin"`
+			}
+			json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&b)
+			var err error
+			if strings.TrimSpace(b.Code) != "" {
+				err = SetTeamCode(b.Code)
+			} else {
+				err = TeamLogin(b.Server, b.Name, b.Pin)
+			}
+			if err != nil {
+				w.Header().Set("Content-Type", "application/json; charset=utf-8")
+				w.WriteHeader(400)
+				json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+				return
+			}
+			time.Sleep(1500 * time.Millisecond)
+		case http.MethodDelete:
+			StopTeam(true)
+		}
+		writeJSON(w, TeamInfo())
+	})
 	mux.HandleFunc("/api/laps", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, eng.LapsOut()) })
 	mux.HandleFunc("/api/traces", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, eng.TracesOut()) })
 	mux.HandleFunc("/api/info", func(w http.ResponseWriter, r *http.Request) {
@@ -224,6 +280,7 @@ func main() {
 	noBrowser := flag.Bool("nobrowser", false, "non aprire il browser all'avvio")
 	auto := flag.Bool("autostart", false, "avvia automaticamente con Windows")
 	noAuto := flag.Bool("noautostart", false, "togli l'avvio automatico")
+	codice := flag.String("codice", "", "codice della squadra (LMU1-...) dato dal sito, pagina Collega il PC")
 	flag.Parse()
 
 	if *auto {
@@ -247,6 +304,13 @@ func main() {
 	}
 
 	eng = NewEngineer(filepath.Join(exeDir(), "sessioni"))
+	if *codice != "" {
+		if err := SetTeamCode(*codice); err != nil {
+			fmt.Println("Codice della squadra:", err)
+		}
+	} else {
+		loadTeam()
+	}
 	var src Source
 	if *demo {
 		src = NewDemo(*speed)
@@ -279,6 +343,11 @@ func main() {
 	fmt.Println(" Telefono sulla stessa rete Wi-Fi del PC.")
 	fmt.Println(" Sulla dashboard: pulsante 'Telefono' = QR code da inquadrare.")
 	fmt.Println(" Lascia aperta questa finestra (puoi ridurla a icona).")
+	if t := TeamInfo(); t["on"] == true {
+		fmt.Printf(" Squadra: dati inviati a %v come %v\n", t["server"], t["name"])
+	} else {
+		fmt.Println(" Squadra: non collegato. Sulla dashboard premi 'Squadra' e scrivi nome e PIN.")
+	}
 	fmt.Println(line)
 	if !*noBrowser {
 		go func() { time.Sleep(600 * time.Millisecond); openBrowser(fmt.Sprintf("http://localhost:%d", port)) }()

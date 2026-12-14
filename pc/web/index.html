@@ -115,6 +115,11 @@ canvas{width:100%;display:block}
 #qr{background:#fff;border-radius:12px;padding:14px;justify-self:center;line-height:0}
 #qr img,#qr svg{width:220px;height:220px}
 #qrUrl{font-size:17px;color:var(--acc);word-break:break-all}
+.tmform{display:grid;gap:10px;margin:8px 0}
+.tmform input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:12px;border-radius:10px;border:1px solid #444;background:#111;color:#fff;font:16px system-ui,sans-serif}
+.tmform details{display:grid;gap:8px}.tmform details label{display:block;margin-top:8px;text-align:left}
+#tmCode{font:14px ui-monospace,Consolas,monospace}
+#tmState{font-size:18px;font-weight:600;text-align:center}
 .waitbar{display:none;margin:10px auto 0;max-width:1600px;padding:12px 14px;border-radius:12px;background:#2a1f0b;border:1px solid #5a4410;color:#ffd666;font-size:13px;line-height:1.5}
 .waitbar.show{display:block;margin-left:10px;margin-right:10px}
 .waitbar>b{display:block;font-size:15px;color:#fff;margin-bottom:3px}
@@ -137,6 +142,7 @@ canvas{width:100%;display:block}
   <div class="brand"><b>LMU</b> Ingegnere</div>
   <div class="sess" id="sess">In attesa del gioco…</div>
   <button class="btn" id="phoneBtn" title="Collega il telefono">📱 Telefono</button>
+  <button class="btn" id="teamBtn" title="Collega il PC alla squadra">👥 Squadra</button>
   <button class="btn" id="voiceBtn" title="Voce dell'ingegnere">🔈 Voce</button>
 </header>
 <nav id="nav">
@@ -155,6 +161,25 @@ canvas{width:100%;display:block}
   Poi dal browser: <b>Aggiungi a schermata Home</b> per averla come app.</p>
   <div id="qrOther" class="muted"></div>
   <button class="btn" onclick="$('modal').classList.remove('show')">Chiudi</button>
+</div></div>
+<div class="modal" id="tmodal"><div class="mbox">
+  <h3>Squadra</h3>
+  <div id="tmState"></div>
+  <form id="tmForm" class="tmform">
+    <p class="muted">Scrivi il tuo nome e il PIN della squadra. Si fa una volta sola: poi il programma manda la diretta e i giri alla squadra da solo.</p>
+    <input id="tmName" placeholder="Nome" autocomplete="username" aria-label="Nome">
+    <input id="tmPin" placeholder="PIN" type="password" inputmode="numeric" autocomplete="current-password" aria-label="PIN">
+    <details><summary class="muted">Altro</summary>
+      <label class="muted">Sito della squadra<input id="tmSrv" autocomplete="off" spellcheck="false"></label>
+      <label class="muted">Oppure incolla il codice del PC (LMU1-…)<input id="tmCode" placeholder="LMU1-…" autocomplete="off" spellcheck="false"></label>
+    </details>
+    <button class="btn" id="tmGo" type="submit">Collega</button>
+  </form>
+  <div id="tmErr" class="muted" style="color:#ff6b61" role="alert"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+    <button class="btn" id="tmOff" type="button">Scollega</button>
+    <button class="btn" type="button" onclick="$('tmodal').classList.remove('show')">Chiudi</button>
+  </div>
 </div></div>
 <div class="waitbar" id="waitbar"><b id="waitTxt">In attesa di Le Mans Ultimate…</b>
   <span>1) Avvia LMU · 2) Impostazioni → Gameplay → <b>Enable Plugins: ON</b> · 3) Entra in pista con l'auto</span></div>
@@ -573,7 +598,37 @@ async function showPhone(){
   document.head.appendChild(sc);
 }
 $('phoneBtn').onclick = showPhone;
-if (!(location.hostname === 'localhost' || location.hostname === '127.0.0.1')) $('phoneBtn').style.display = 'none';
+
+/* ---- squadra ---- */
+let TEAM = null;
+async function teamInfo(){ try { return await (await fetch('/api/team', {cache: 'no-store'})).json(); } catch(e) { return null; } }
+function teamPaint(t){
+  if (!t) return;
+  TEAM = t;
+  $('teamBtn').textContent = t.live ? '👥 Squadra ✓' : t.on ? '👥 Squadra' : '👥 Collega alla squadra';
+  $('tmState').textContent = t.state || '';
+  $('tmOff').style.display = t.on ? '' : 'none';
+  $('tmForm').style.display = t.on ? 'none' : '';
+  if (!$('tmSrv').value) $('tmSrv').value = t.defaultServer || '';
+}
+async function showTeam(){ $('tmodal').classList.add('show'); $('tmErr').textContent = ''; teamPaint(await teamInfo()); }
+$('teamBtn').onclick = showTeam;
+$('tmForm').onsubmit = async ev => {
+  ev.preventDefault();
+  $('tmErr').textContent = ''; $('tmGo').disabled = true; $('tmGo').textContent = 'Mi collego…';
+  try {
+    const r = await fetch('/api/team', {method: 'POST', headers: {'content-type': 'application/json'},
+      body: JSON.stringify({server: $('tmSrv').value, name: $('tmName').value, pin: $('tmPin').value, code: $('tmCode').value})});
+    const j = await r.json();
+    if (!r.ok) $('tmErr').textContent = j.error || 'Non riesco a collegarmi';
+    else { $('tmPin').value = ''; $('tmCode').value = ''; teamPaint(j); }
+  } catch(e) { $('tmErr').textContent = 'Il programma non risponde'; }
+  $('tmGo').disabled = false; $('tmGo').textContent = 'Collega';
+};
+$('tmOff').onclick = async () => { try { teamPaint(await (await fetch('/api/team', {method: 'DELETE'})).json()); } catch(e) {} };
+setInterval(async () => teamPaint(await teamInfo()), 4000);
+teamInfo().then(t => { teamPaint(t); if (t && !t.on && !sessionStorage.getItem('lmuTeamAsked')) { sessionStorage.setItem('lmuTeamAsked', '1'); showTeam(); } });
+if (!(location.hostname === 'localhost' || location.hostname === '127.0.0.1')){ $('phoneBtn').style.display = 'none'; $('teamBtn').style.display = 'none'; }
 
 /* ---- connessione ---- */
 let es;
