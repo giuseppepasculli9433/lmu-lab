@@ -7,7 +7,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 
-const VERSION = "3.1";
+const VERSION = "3.2";
 const DAY_BUDGET = 100000; // richieste gratuite al giorno (Durable Objects, piano Free)
 const TOKEN_DAYS = 180;
 const TRACE_KEEP = 150; // giri con traccia conservati per pilota (oltre ai migliori)
@@ -45,6 +45,20 @@ const randomPin = () => String(100000 + (crypto.getRandomValues(new Uint32Array(
 const dayKey = () => new Date().toISOString().slice(0, 10);
 const cleanName = (s) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 32);
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
+
+// codice pilota: 6 caratteri senza 0, O, 1, I, L, così si legge e si detta senza errori
+const CODE_ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const normCode = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const fmtCode = (c) => c.slice(0, 3) + "-" + c.slice(3);
+function newCode() {
+  let c = "";
+  while (c.length < 6) {
+    for (const b of crypto.getRandomValues(new Uint8Array(12))) {
+      if (b < 248 && c.length < 6) c += CODE_ALPHA[b % 31]; // 248 = 31 * 8: nessuna lettera più probabile delle altre
+    }
+  }
+  return c;
+}
 
 async function hashPin(pin, saltHex) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(pin)), "PBKDF2", false, ["deriveBits"]);
@@ -111,6 +125,8 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS traces (lap_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, n INTEGER NOT NULL);
     `);
+    try { this.sql.exec("ALTER TABLE drivers ADD COLUMN code_hash TEXT"); } catch (_) {} // c'è già
+    this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS drivers_code ON drivers(code_hash)");
     if (!this.meta("secret")) this.setMeta("secret", randomHex(32));
   }
 
@@ -193,6 +209,19 @@ export class Hub extends DurableObject {
       return null;
     }
   }
+  async codeHash(c) {
+    return hex(await crypto.subtle.sign("HMAC", await this.key(), new TextEncoder().encode("code:" + c)));
+  }
+  // nuovo codice pilota: quello vecchio smette di valere (il PC già collegato resta collegato)
+  async giveCode(id) {
+    for (let i = 0; i < 20; i++) {
+      const c = newCode(), h = await this.codeHash(c);
+      if (this.sql.exec("SELECT 1 FROM drivers WHERE code_hash=?", h).toArray()[0]) continue;
+      this.sql.exec("UPDATE drivers SET code_hash=? WHERE id=?", h, id);
+      return fmtCode(c);
+    }
+    throw new Error("codice non creato, riprova");
+  }
   driver(id) {
     return this.sql.exec("SELECT id,name,role,agent_key,created,last_seen FROM drivers WHERE id=?", id).toArray()[0] || null;
   }
@@ -217,6 +246,7 @@ export class Hub extends DurableObject {
       if (p === "/api/status") return json({ setup: this.isSetup(), team: this.meta("team") || "", version: VERSION, codeSet: !!this.env.SETUP_CODE });
       if (p === "/api/setup" && m === "POST") return await this.setup(req);
       if (p === "/api/login" && m === "POST") return await this.login(req);
+      if (p === "/api/join" && m === "POST") return await this.join(req);
 
       const me = await this.auth(req, url);
       if (!me) return fail(401, "Accesso scaduto: entra di nuovo.");
@@ -226,14 +256,17 @@ export class Hub extends DurableObject {
       if (p === "/api/me") return json({ me: this.pub(me), team: this.meta("team") || "" });
       if (p === "/api/pc-code") return json(this.pcCode(me, url));
       if (p === "/api/drivers" && m === "GET") {
-        const rows = this.sql.exec("SELECT id,name,role,last_seen FROM drivers ORDER BY name").toArray();
+        // l'ingegnere vede tutti i piloti, il pilota solo sé stesso
+        const rows = admin
+          ? this.sql.exec("SELECT id,name,role,last_seen FROM drivers ORDER BY name").toArray()
+          : this.sql.exec("SELECT id,name,role,last_seen FROM drivers WHERE id=?", me.id).toArray();
         return json(rows.map((d) => ({ ...this.pub(d), live: this.summary(d.id) })));
       }
       if (p === "/api/drivers" && m === "POST") {
         if (!admin) return fail(403, "Solo l'amministratore.");
         return await this.createDriver(await req.json(), url);
       }
-      if ((mt = p.match(/^\/api\/drivers\/(\d+)\/(pin|pc-code|key)$/)) && m === "POST") {
+      if ((mt = p.match(/^\/api\/drivers\/(\d+)\/(pin|pc-code|key|code)$/)) && m === "POST") {
         if (!admin) return fail(403, "Solo l'amministratore.");
         return await this.driverAction(+mt[1], mt[2], url);
       }
@@ -361,6 +394,27 @@ export class Hub extends DurableObject {
     return json({ token: await this.makeToken(d), me: this.pub(d) });
   }
 
+  async join(req) {
+    // entra con il solo codice pilota; limiti: 8 errori per indirizzo in 10 minuti, 60 errori in tutto al minuto
+    const now = Date.now(), ip = req.headers.get("cf-connecting-ip") || "?";
+    if (this.fails.size > 2000) for (const [k, v] of this.fails) if (!(v.until > now) && now - (v.t || 0) > 600000) this.fails.delete(k);
+    const fk = "ip:" + ip, f = this.fails.get(fk), g = this.fails.get("*");
+    if ((f && f.until > now) || (g && g.until > now)) return fail(429, "Troppi tentativi: riprova tra qualche minuto.");
+    let b = {};
+    try { b = await req.json(); } catch (_) {}
+    const c = normCode(b.code);
+    const d = c.length === 6 ? this.sql.exec("SELECT * FROM drivers WHERE code_hash=?", await this.codeHash(c)).toArray()[0] : null;
+    if (!d) {
+      const fr = f && now - f.t < 600000, gr = g && now - g.t < 60000;
+      const n = (fr ? f.n : 0) + 1, gn = (gr ? g.n : 0) + 1;
+      this.fails.set(fk, { n, t: fr ? f.t : now, until: n >= 8 ? now + 10 * 60000 : 0 });
+      this.fails.set("*", { n: gn, t: gr ? g.t : now, until: gn >= 60 ? now + 60000 : 0 });
+      return fail(401, "Codice sbagliato: controlla di averlo scritto bene.");
+    }
+    this.fails.delete(fk);
+    return json({ token: await this.makeToken(d), me: this.pub(d), team: this.meta("team") || "" });
+  }
+
   async createDriver(b, url) {
     const name = cleanName(b.name);
     if (!name) return fail(400, "Scrivi il nome del pilota.");
@@ -371,12 +425,13 @@ export class Hub extends DurableObject {
       "INSERT INTO drivers(name, role, pin_hash, salt, agent_key, created) VALUES(?,?,?,?,?,?)",
       name, b.admin ? "admin" : "driver", await hashPin(pin, salt), salt, randomHex(18), Date.now());
     const d = this.sql.exec("SELECT * FROM drivers WHERE name=?", name).toArray()[0];
-    return json({ driver: this.pub(d), pin, pc: this.pcCode(d, url) });
+    return json({ driver: this.pub(d), code: await this.giveCode(d.id) });
   }
 
   async driverAction(id, what, url) {
     const d = this.sql.exec("SELECT * FROM drivers WHERE id=?", id).toArray()[0];
     if (!d) return fail(404, "Pilota non trovato.");
+    if (what === "code") return json({ code: await this.giveCode(id) });
     if (what === "pin") {
       const pin = randomPin();
       const salt = randomHex(16);
@@ -436,7 +491,8 @@ export class Hub extends DurableObject {
     const q = url.searchParams.get("driver") || String(me.id);
     const all = q === "all";
     const did = all ? 0 : +q;
-    // tutta la squadra può guardare la diretta di tutti
+    // l'ingegnere guarda chiunque, il pilota solo sé stesso
+    if (me.role !== "admin" && (all || did !== me.id)) return fail(403, "Il pilota vede solo la sua diretta.");
     if (!all && !(did > 0 && this.sql.exec("SELECT 1 FROM drivers WHERE id=?", did).toArray().length)) return fail(404, "Pilota non trovato.");
     const pair = new WebSocketPair();
     const tags = all ? ["view", "v:all"] : ["view", "v:" + did];

@@ -118,7 +118,7 @@ canvas{width:100%;display:block}
 .tmform{display:grid;gap:10px;margin:8px 0}
 .tmform input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:12px;border-radius:10px;border:1px solid #444;background:#111;color:#fff;font:16px system-ui,sans-serif}
 .tmform details{display:grid;gap:8px}.tmform details label{display:block;margin-top:8px;text-align:left}
-#tmCode{font:14px ui-monospace,Consolas,monospace}
+#tmCode{font:700 26px/1.2 ui-monospace,Consolas,monospace;text-align:center;letter-spacing:.12em;text-transform:uppercase}
 #tmState{font-size:18px;font-weight:600;text-align:center}
 .waitbar{display:none;margin:10px auto 0;max-width:1600px;padding:12px 14px;border-radius:12px;background:#2a1f0b;border:1px solid #5a4410;color:#ffd666;font-size:13px;line-height:1.5}
 .waitbar.show{display:block;margin-left:10px;margin-right:10px}
@@ -166,12 +166,10 @@ canvas{width:100%;display:block}
   <h3>Squadra</h3>
   <div id="tmState"></div>
   <form id="tmForm" class="tmform">
-    <p class="muted">Scrivi il tuo nome e il PIN della squadra. Si fa una volta sola: poi il programma manda la diretta e i giri alla squadra da solo.</p>
-    <input id="tmName" placeholder="Nome" autocomplete="username" aria-label="Nome">
-    <input id="tmPin" placeholder="PIN" type="password" inputmode="numeric" autocomplete="current-password" aria-label="PIN">
+    <p class="muted">Scrivi il codice pilota che ti ha dato l'ingegnere, per esempio K7M-42X. Si fa una volta sola: poi il programma manda la diretta e i giri alla squadra da solo.</p>
+    <input id="tmCode" placeholder="K7M-42X" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" aria-label="Codice pilota">
     <details><summary class="muted">Altro</summary>
       <label class="muted">Sito della squadra<input id="tmSrv" autocomplete="off" spellcheck="false"></label>
-      <label class="muted">Oppure incolla il codice del PC (LMU1-…)<input id="tmCode" placeholder="LMU1-…" autocomplete="off" spellcheck="false"></label>
     </details>
     <button class="btn" id="tmGo" type="submit">Collega</button>
   </form>
@@ -618,10 +616,11 @@ $('tmForm').onsubmit = async ev => {
   $('tmErr').textContent = ''; $('tmGo').disabled = true; $('tmGo').textContent = 'Mi collego…';
   try {
     const r = await fetch('/api/team', {method: 'POST', headers: {'content-type': 'application/json'},
-      body: JSON.stringify({server: $('tmSrv').value, name: $('tmName').value, pin: $('tmPin').value, code: $('tmCode').value})});
+      // indirizzo lasciato com'è: il programma prova da solo i siti proposti
+      body: JSON.stringify({server: $('tmSrv').value.trim() === ((TEAM && TEAM.defaultServer) || '') ? '' : $('tmSrv').value, code: $('tmCode').value})});
     const j = await r.json();
     if (!r.ok) $('tmErr').textContent = j.error || 'Non riesco a collegarmi';
-    else { $('tmPin').value = ''; $('tmCode').value = ''; teamPaint(j); }
+    else { $('tmCode').value = ''; teamPaint(j); }
   } catch(e) { $('tmErr').textContent = 'Il programma non risponde'; }
   $('tmGo').disabled = false; $('tmGo').textContent = 'Collega';
 };

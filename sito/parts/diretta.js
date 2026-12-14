@@ -6,14 +6,17 @@ function drOpen(){
   DR.open = true;
   if (!TM.ready){ drMsg('Mi collego al server della squadra…'); return; }
   if (!TM.on){ $('#drSel').innerHTML = ''; drMsg('La diretta funziona dal sito della squadra, con il server acceso.'); return; }
-  if (!TM.me){ $('#drSel').innerHTML = ''; drMsgH('Per vedere la diretta entra nella squadra con nome e PIN, nella pagina <a href="#collega">Collega il PC</a>.'); return; }
-  if (!DR.did || !TM.drv.some(d => d.id === DR.did)){ const l = TM.drv.find(d => d.live) || TM.drv.find(d => d.online) || TM.me; DR.did = l ? l.id : TM.me.id; }
+  if (!TM.me){ $('#drSel').innerHTML = ''; drMsgH('Per vedere la diretta entra nella pagina <a href="#collega">Pilota e ingegnere</a>: il pilota con il suo codice, l\'ingegnere con nome e PIN.'); return; }
+  // il pilota vede solo sé stesso; l'ingegnere sceglie chi guardare
+  if (!tmAdm()) DR.did = TM.me.id;
+  else if (!DR.did || !TM.drv.some(d => d.id === DR.did)){ const l = TM.drv.find(d => d.live && d.live.connected) || TM.drv.find(d => d.online) || TM.me; DR.did = l ? l.id : TM.me.id; }
   drChips(); drConnect();
 }
 function drClose(){ DR.open = false; clearTimeout(DR.timer); if (DR.ws){ try { DR.ws.onclose = null; DR.ws.close(); } catch (e) {} DR.ws = null; } }
 function drMsg(t){ $('#drBody').hidden = true; const m = $('#drMsg'); m.hidden = false; m.textContent = t; }
 function drMsgH(h){ $('#drBody').hidden = true; const m = $('#drMsg'); m.hidden = false; m.innerHTML = h; }
 function drChips(){
+  if (!tmAdm()){ $('#drSel').innerHTML = ''; return; }
   $('#drSel').innerHTML = TM.drv.map(d => '<button type="button" class="chip" data-dr="' + d.id + '" aria-pressed="' + (d.id === DR.did) + '"><i style="background:' + (d.live ? '#30D158' : d.online ? '#FFD60A' : '#55585F') + '"></i>' + esc(d.name) + '</button>').join('');
 }
 function drConnect(){

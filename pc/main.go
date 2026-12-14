@@ -170,9 +170,13 @@ func routes() http.Handler {
 			}
 			json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&b)
 			var err error
-			if strings.TrimSpace(b.Code) != "" {
-				err = SetTeamCode(b.Code)
-			} else {
+			code := strings.TrimSpace(b.Code)
+			switch {
+			case strings.HasPrefix(strings.ToUpper(code), "LMU1-"):
+				err = SetTeamCode(code)
+			case code != "":
+				err = TeamJoin(b.Server, code)
+			default:
 				err = TeamLogin(b.Server, b.Name, b.Pin)
 			}
 			if err != nil {
@@ -280,7 +284,7 @@ func main() {
 	noBrowser := flag.Bool("nobrowser", false, "non aprire il browser all'avvio")
 	auto := flag.Bool("autostart", false, "avvia automaticamente con Windows")
 	noAuto := flag.Bool("noautostart", false, "togli l'avvio automatico")
-	codice := flag.String("codice", "", "codice della squadra (LMU1-...) dato dal sito, pagina Collega il PC")
+	codice := flag.String("codice", "", "codice pilota (es. K7M-42X) dato dall'ingegnere")
 	flag.Parse()
 
 	if *auto {
@@ -305,7 +309,13 @@ func main() {
 
 	eng = NewEngineer(filepath.Join(exeDir(), "sessioni"))
 	if *codice != "" {
-		if err := SetTeamCode(*codice); err != nil {
+		var err error
+		if strings.HasPrefix(strings.ToUpper(*codice), "LMU1-") {
+			err = SetTeamCode(*codice)
+		} else {
+			err = TeamJoin("", *codice)
+		}
+		if err != nil {
 			fmt.Println("Codice della squadra:", err)
 		}
 	} else {
@@ -346,7 +356,7 @@ func main() {
 	if t := TeamInfo(); t["on"] == true {
 		fmt.Printf(" Squadra: dati inviati a %v come %v\n", t["server"], t["name"])
 	} else {
-		fmt.Println(" Squadra: non collegato. Sulla dashboard premi 'Squadra' e scrivi nome e PIN.")
+		fmt.Println(" Squadra: non collegato. Sulla dashboard premi 'Squadra' e scrivi il codice pilota.")
 	}
 	fmt.Println(line)
 	if !*noBrowser {

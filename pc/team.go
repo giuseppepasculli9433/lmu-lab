@@ -20,8 +20,22 @@ import (
 	"time"
 )
 
-// sito della squadra proposto nel programma (si può cambiare nella finestra Squadra)
-var defaultServer = "https://dark-haze-8383.giuseppe-pasculli.workers.dev"
+// sito della squadra proposto nel programma (si può cambiare nella finestra Squadra):
+// prima quello da cui è stato scaricato il programma, poi questi
+var defaultServers = []string{"https://dark-haze-8383.giuseppe-pasculli.workers.dev"}
+
+func proposedServers() []string {
+	out := []string{}
+	if o := downloadOrigin(); o != "" {
+		out = append(out, o)
+	}
+	for _, s := range defaultServers {
+		if len(out) == 0 || out[0] != s {
+			out = append(out, s)
+		}
+	}
+	return out
+}
 
 type TeamCfg struct {
 	Server string `json:"s"`
@@ -68,7 +82,7 @@ func setTeamState(s string, live bool) {
 func TeamInfo() map[string]any {
 	teamMu.Lock()
 	defer teamMu.Unlock()
-	out := map[string]any{"on": teamCfg != nil, "state": teamState, "live": teamLive, "team": teamTeam, "defaultServer": defaultServer}
+	out := map[string]any{"on": teamCfg != nil, "state": teamState, "live": teamLive, "team": teamTeam, "defaultServer": proposedServers()[0]}
 	if teamCfg != nil {
 		out["name"], out["server"] = teamCfg.Name, teamCfg.Server
 	}
@@ -100,7 +114,7 @@ func decodeTeamCode(code string) (*TeamCfg, error) {
 func serverURL(raw string) (string, error) {
 	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
 	if raw == "" {
-		raw = defaultServer
+		raw = proposedServers()[0]
 	}
 	if !strings.Contains(raw, "://") {
 		raw = "https://" + raw
@@ -112,6 +126,37 @@ func serverURL(raw string) (string, error) {
 	return u.Scheme + "://" + u.Host, nil
 }
 
+var errNoServer = errors.New("sito della squadra non raggiungibile: controlla la connessione a internet")
+
+// TeamJoin entra nella squadra con il codice pilota (es. K7M-42X) dato dall'ingegnere.
+// Senza indirizzo scritto a mano prova i siti proposti, uno dopo l'altro.
+func TeamJoin(server, code string) error {
+	c := strings.ToUpper(strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			return r
+		}
+		return -1
+	}, code))
+	if len(c) != 6 {
+		return errors.New("il codice pilota ha 6 caratteri, per esempio K7M-42X: chiedilo all'ingegnere")
+	}
+	list := []string{server}
+	if strings.TrimSpace(server) == "" {
+		list = proposedServers()
+	}
+	var err error
+	for _, s := range list {
+		var srv string
+		if srv, err = serverURL(s); err != nil {
+			return err
+		}
+		if err = teamEnter(srv, "/api/join", map[string]string{"code": c}); err != errNoServer {
+			return err
+		}
+	}
+	return err
+}
+
 // TeamLogin entra nella squadra con nome e PIN e si fa dare il codice di questo PC
 func TeamLogin(server, name, pin string) error {
 	srv, err := serverURL(server)
@@ -121,11 +166,16 @@ func TeamLogin(server, name, pin string) error {
 	if strings.TrimSpace(name) == "" || strings.TrimSpace(pin) == "" {
 		return errors.New("scrivi nome e PIN")
 	}
+	return teamEnter(srv, "/api/login", map[string]string{"name": strings.TrimSpace(name), "pin": strings.TrimSpace(pin)})
+}
+
+// teamEnter: entra (codice o nome e PIN), si fa dare la chiave di questo PC e la salva
+func teamEnter(srv, path string, cred map[string]string) error {
 	cl := &http.Client{Timeout: 20 * time.Second}
 	call := func(req *http.Request, out any) error {
 		r, err := cl.Do(req)
 		if err != nil {
-			return errors.New("sito della squadra non raggiungibile: controlla la connessione a internet")
+			return errNoServer
 		}
 		defer r.Body.Close()
 		var e struct {
@@ -136,15 +186,18 @@ func TeamLogin(server, name, pin string) error {
 			if json.Unmarshal(b, &e) == nil && e.Error != "" {
 				return errors.New(e.Error)
 			}
+			if r.StatusCode == 404 || r.StatusCode >= 500 {
+				return errNoServer // non è il sito della squadra (o è giù): si prova il prossimo
+			}
 			return fmt.Errorf("il sito della squadra ha risposto %d", r.StatusCode)
 		}
 		if json.Unmarshal(b, out) != nil {
-			return errors.New("risposta strana dal sito: controlla l'indirizzo")
+			return errNoServer
 		}
 		return nil
 	}
-	body, _ := json.Marshal(map[string]string{"name": strings.TrimSpace(name), "pin": strings.TrimSpace(pin)})
-	req, _ := http.NewRequest(http.MethodPost, srv+"/api/login", bytes.NewReader(body))
+	body, _ := json.Marshal(cred)
+	req, _ := http.NewRequest(http.MethodPost, srv+path, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	var lg struct {
 		Token string `json:"token"`

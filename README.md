@@ -2,8 +2,8 @@
 
 Telemetria e ingegneria di gara per Le Mans Ultimate: sito per telefono, tablet e PC (italiano e inglese), server della squadra su Cloudflare e programma per il PC che legge i dati del gioco.
 
-Sito: https://dark-haze-8383.giuseppe-pasculli.workers.dev/
-Ultimo aggiornamento: 14 dicembre 2026.
+Sito: l'indirizzo workers.dev del Worker, in Cloudflare, Workers & Pages
+Ultimo aggiornamento: 14 dicembre 2026, sera.
 
 ## Cartelle
 
@@ -20,11 +20,14 @@ Il segreto `SETUP_CODE` è facoltativo: senza, la squadra la crea chi apre per p
 
 ## Come si collegano i piloti
 
-1. L'amministratore apre il sito, pagina **Collega il PC**, ed entra con nome e PIN. In «Aggiungi un pilota» scrive il nome: il sito mostra il PIN da mandare al pilota.
-2. Il pilota, sul PC dove gioca, scarica **LMU Ingegnere** dalla stessa pagina e lo apre. Se Windows avvisa: «Ulteriori informazioni», poi «Esegui comunque».
-3. In LMU: Impostazioni, Gameplay, «Enable Plugins» su ON (una volta sola).
-4. Nella pagina del programma che si apre nel browser preme **Squadra** e scrive nome e PIN. Si fa una volta sola: il programma lo ricorda e parte con Windows.
-5. Tutti, dal telefono, dal tablet o dal PC: sito, Altro, **Diretta della squadra**, con nome e PIN. Si vede chi sta guidando, con tempi, gomme, carburante, classifica e messaggi dell'ingegnere; i giri finiti restano salvati sul server.
+Nel sito c'è la pagina **Pilota e ingegnere** (menu Altro), con due modalità.
+
+1. **Ingegnere.** Sceglie «Sono l'ingegnere» ed entra con nome e PIN; la prima volta crea la squadra. In «Nuovo pilota» scrive il nome e preme «Crea il codice»: esce un codice corto, per esempio K7M-42X. Con «Invia al pilota» lo manda anche su WhatsApp, con le istruzioni. Se il pilota lo perde: «Nuovo codice».
+2. **Pilota, sul PC dove gioca.** Scarica LMU Ingegnere dalla stessa pagina e lo apre. Se Windows avvisa: «Ulteriori informazioni», poi «Esegui comunque». In LMU: Impostazioni, Gameplay, «Enable Plugins» su ON.
+3. Nel programma preme **Squadra** e scrive il codice. Si fa una volta sola: il programma lo ricorda e parte con Windows.
+4. **Diretta.** L'ingegnere vede tutti i piloti in «Diretta della squadra», dal telefono, dal tablet o dal PC. Il pilota, con «Sono il pilota» e il suo codice, vede la sua.
+
+Il programma propone da solo il sito da cui è stato scaricato, quindi segue anche un cambio di indirizzo.
 
 ## Crediti
 
