@@ -142,7 +142,7 @@ canvas{width:100%;display:block}
   <div class="brand"><b>LMU</b> Ingegnere</div>
   <div class="sess" id="sess">In attesa del gioco…</div>
   <button class="btn" id="phoneBtn" title="Collega il telefono">📱 Telefono</button>
-  <button class="btn" id="teamBtn" title="Collega il PC alla squadra">👥 Squadra</button>
+  <button class="btn" id="teamBtn" title="Collega il PC all'ingegnere">🔗 Collega</button>
   <button class="btn" id="voiceBtn" title="Voce dell'ingegnere">🔈 Voce</button>
 </header>
 <nav id="nav">
@@ -163,13 +163,13 @@ canvas{width:100%;display:block}
   <button class="btn" onclick="$('modal').classList.remove('show')">Chiudi</button>
 </div></div>
 <div class="modal" id="tmodal"><div class="mbox">
-  <h3>Squadra</h3>
+  <h3>Collega all'ingegnere</h3>
   <div id="tmState"></div>
   <form id="tmForm" class="tmform">
-    <p class="muted">Scrivi il codice pilota che ti ha dato l'ingegnere, per esempio K7M-42X. Si fa una volta sola: poi il programma manda la diretta e i giri alla squadra da solo.</p>
-    <input id="tmCode" placeholder="K7M-42X" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" aria-label="Codice pilota">
+    <p class="muted">Scrivi il codice che ti ha dato l'ingegnere, per esempio K7M-42X. Si fa una volta sola: poi il programma manda la diretta e i giri da solo.</p>
+    <input id="tmCode" placeholder="K7M-42X" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" aria-label="Codice dell'ingegnere">
     <details><summary class="muted">Altro</summary>
-      <label class="muted">Sito della squadra<input id="tmSrv" autocomplete="off" spellcheck="false"></label>
+      <label class="muted">Sito<input id="tmSrv" autocomplete="off" spellcheck="false"></label>
     </details>
     <button class="btn" id="tmGo" type="submit">Collega</button>
   </form>
@@ -603,7 +603,7 @@ async function teamInfo(){ try { return await (await fetch('/api/team', {cache: 
 function teamPaint(t){
   if (!t) return;
   TEAM = t;
-  $('teamBtn').textContent = t.live ? '👥 Squadra ✓' : t.on ? '👥 Squadra' : '👥 Collega alla squadra';
+  $('teamBtn').textContent = t.live ? '🔗 Collegato ✓' : t.on ? '🔗 Collegato' : '🔗 Collega';
   $('tmState').textContent = t.state || '';
   $('tmOff').style.display = t.on ? '' : 'none';
   $('tmForm').style.display = t.on ? 'none' : '';

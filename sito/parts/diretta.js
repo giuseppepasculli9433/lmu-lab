@@ -1,22 +1,21 @@
-// ---------- diretta: i dati veri di LMU che il programma del PC manda al server della squadra ----------
+// ---------- diretta: i dati veri di LMU che il programma del PC manda al sito, per chi ha il codice ----------
 const DR = {ws: null, did: 0, s: null, stand: null, online: false, ts: 0, wait: 1000, timer: 0, open: false, got: false};
 const dv = v => typeof v === 'number' && isFinite(v);
 const dn = (v, d, u) => dv(v) ? nf(v, d || 0) + (u || '') : '–';
 function drOpen(){
   DR.open = true;
-  if (!TM.ready){ drMsg('Mi collego al server della squadra…'); return; }
-  if (!TM.on){ $('#drSel').innerHTML = ''; drMsg('La diretta funziona dal sito della squadra, con il server acceso.'); return; }
-  if (!TM.me){ $('#drSel').innerHTML = ''; drMsgH('Per vedere la diretta entra nella pagina <a href="#collega">Pilota e ingegnere</a>: il pilota con il suo codice, l\'ingegnere con nome e PIN.'); return; }
-  // il pilota vede solo sé stesso; l'ingegnere sceglie chi guardare
-  if (!tmAdm()) DR.did = TM.me.id;
-  else if (!DR.did || !TM.drv.some(d => d.id === DR.did)){ const l = TM.drv.find(d => d.live && d.live.connected) || TM.drv.find(d => d.online) || TM.me; DR.did = l ? l.id : TM.me.id; }
+  if (!TM.ready){ drMsg('Mi collego al server…'); return; }
+  if (!TM.on){ $('#drSel').innerHTML = ''; drMsg('La diretta funziona dal sito di LMU Lab, con il server acceso.'); return; }
+  if (!TM.code){ $('#drSel').innerHTML = ''; drMsgH('Per vedere la diretta scrivi il codice nella pagina <a href="#collega">Pilota e ingegnere</a>.'); return; }
+  if (!TM.drv.length){ DR.did = 0; $('#drSel').innerHTML = ''; drMsg('Nessun pilota ancora: appena un pilota scrive il codice nel programma, compare qui.'); return; }
+  // chi guardare: quello scelto, se no chi è in pista, se no chi ha il PC acceso
+  if (!DR.did || !TM.drv.some(d => d.id === DR.did)){ const l = TM.drv.find(d => d.live && d.live.connected) || TM.drv.find(d => d.online) || TM.drv[0]; DR.did = l.id; }
   drChips(); drConnect();
 }
 function drClose(){ DR.open = false; clearTimeout(DR.timer); if (DR.ws){ try { DR.ws.onclose = null; DR.ws.close(); } catch (e) {} DR.ws = null; } }
 function drMsg(t){ $('#drBody').hidden = true; const m = $('#drMsg'); m.hidden = false; m.textContent = t; }
 function drMsgH(h){ $('#drBody').hidden = true; const m = $('#drMsg'); m.hidden = false; m.innerHTML = h; }
 function drChips(){
-  if (!tmAdm()){ $('#drSel').innerHTML = ''; return; }
   $('#drSel').innerHTML = TM.drv.map(d => '<button type="button" class="chip" data-dr="' + d.id + '" aria-pressed="' + (d.id === DR.did) + '"><i style="background:' + (d.live ? '#30D158' : d.online ? '#FFD60A' : '#55585F') + '"></i>' + esc(d.name) + '</button>').join('');
 }
 function drConnect(){
@@ -25,7 +24,7 @@ function drConnect(){
   DR.s = null; DR.stand = null; DR.online = false; DR.got = false;
   drMsg('Mi collego alla diretta…');
   let ws;
-  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/view?t=' + encodeURIComponent(TM.tok) + '&driver=' + DR.did); } catch (e) { drMsg('Il browser non riesce ad aprire la diretta.'); return; }
+  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/view?c=' + encodeURIComponent(TM.code) + '&p=' + DR.did); } catch (e) { drMsg('Il browser non riesce ad aprire la diretta.'); return; }
   DR.ws = ws;
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch (x) { return; }
@@ -35,7 +34,8 @@ function drConnect(){
   };
   ws.onclose = async () => {
     DR.ws = null; if (!DR.open) return;
-    if (!DR.got){ try { await tmApi('api/me'); } catch (e) { if (!TM.me){ drOpen(); return; } } }
+    // senza risposta: forse il codice è cambiato o il pilota è stato tolto
+    if (!DR.got){ await tmLoad(); if (!TM.code || !TM.drv.some(d => d.id === DR.did)){ drOpen(); return; } }
     drMsg('Diretta interrotta: mi ricollego…'); DR.timer = setTimeout(drConnect, DR.wait); DR.wait = Math.min(DR.wait * 2, 20000);
   };
 }

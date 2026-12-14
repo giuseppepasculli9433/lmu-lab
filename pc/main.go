@@ -23,7 +23,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const version = "2.1"
+const version = "2.2"
 
 var (
 	eng       *Engineer
@@ -165,20 +165,9 @@ func routes() http.Handler {
 			var b struct {
 				Code   string `json:"code"`
 				Server string `json:"server"`
-				Name   string `json:"name"`
-				Pin    string `json:"pin"`
 			}
 			json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&b)
-			var err error
-			code := strings.TrimSpace(b.Code)
-			switch {
-			case strings.HasPrefix(strings.ToUpper(code), "LMU1-"):
-				err = SetTeamCode(code)
-			case code != "":
-				err = TeamJoin(b.Server, code)
-			default:
-				err = TeamLogin(b.Server, b.Name, b.Pin)
-			}
+			err := TeamJoin(b.Server, b.Code)
 			if err != nil {
 				w.Header().Set("Content-Type", "application/json; charset=utf-8")
 				w.WriteHeader(400)
@@ -284,7 +273,7 @@ func main() {
 	noBrowser := flag.Bool("nobrowser", false, "non aprire il browser all'avvio")
 	auto := flag.Bool("autostart", false, "avvia automaticamente con Windows")
 	noAuto := flag.Bool("noautostart", false, "togli l'avvio automatico")
-	codice := flag.String("codice", "", "codice pilota (es. K7M-42X) dato dall'ingegnere")
+	codice := flag.String("codice", "", "codice dell'ingegnere (es. K7M-42X)")
 	flag.Parse()
 
 	if *auto {
@@ -309,14 +298,8 @@ func main() {
 
 	eng = NewEngineer(filepath.Join(exeDir(), "sessioni"))
 	if *codice != "" {
-		var err error
-		if strings.HasPrefix(strings.ToUpper(*codice), "LMU1-") {
-			err = SetTeamCode(*codice)
-		} else {
-			err = TeamJoin("", *codice)
-		}
-		if err != nil {
-			fmt.Println("Codice della squadra:", err)
+		if err := TeamJoin("", *codice); err != nil {
+			fmt.Println("Codice dell'ingegnere:", err)
 		}
 	} else {
 		loadTeam()
@@ -354,9 +337,9 @@ func main() {
 	fmt.Println(" Sulla dashboard: pulsante 'Telefono' = QR code da inquadrare.")
 	fmt.Println(" Lascia aperta questa finestra (puoi ridurla a icona).")
 	if t := TeamInfo(); t["on"] == true {
-		fmt.Printf(" Squadra: dati inviati a %v come %v\n", t["server"], t["name"])
+		fmt.Printf(" Ingegnere: dati inviati a %v come %v\n", t["server"], t["name"])
 	} else {
-		fmt.Println(" Squadra: non collegato. Sulla dashboard premi 'Squadra' e scrivi il codice pilota.")
+		fmt.Println(" Ingegnere: non collegato. Sulla dashboard premi 'Collega' e scrivi il codice dell'ingegnere.")
 	}
 	fmt.Println(line)
 	if !*noBrowser {

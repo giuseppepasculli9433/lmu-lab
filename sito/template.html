@@ -804,7 +804,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class="tab" data-t="classi"><div class="tvs" id="cCls"></div><p class="note">Una sagoma vista dall'alto per ogni categoria, disegnata per LMU Lab, con le stesse 8 zone di danno usate dal gioco.</p></div>
 </section>
 
-<section class="view" id="v-diretta" aria-label="Diretta della squadra">
+<section class="view" id="v-diretta" aria-label="Diretta dei piloti">
 <style>
 .drtop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 #drSel{display:flex;gap:8px;flex-wrap:wrap}
@@ -918,23 +918,26 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .tmsteps .btn{display:flex;width:max-content;margin-top:8px}
 .tmc1{font-family:"JetBrains Mono",ui-monospace,monospace;color:#fff;letter-spacing:.06em}
 .lnk{background:none;border:0;padding:0;color:#fff;text-decoration:underline;font:inherit;cursor:pointer}
+.lnk.red{color:#FF8A80}
+.tmbig{min-height:58px;font-size:19px;width:100%}
+.tmf input.tmcin.sm{font-size:20px;min-height:46px;letter-spacing:.1em}
 @media (max-width:899px){.cog>div{order:-1}}
 @media (max-width:520px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.flow div:nth-child(2)::after{display:none}.chan{columns:1}}
 </style>
 <div class="cog">
 <article class="tl" aria-label="Come si collega"><h2 style="font-size:34px">Dai dati simulati ai dati veri</h2>
-<div class="flow" aria-label="Percorso dei dati"><div>LMU<small>sul PC</small></div><div>LMU Ingegnere<small>programma</small></div><div>Server<small>della squadra</small></div><div>Telefono e PC<small>questo sito</small></div></div>
+<div class="flow" aria-label="Percorso dei dati"><div>LMU<small>sul PC</small></div><div>LMU Ingegnere<small>programma</small></div><div>Server<small>LMU Lab</small></div><div>Telefono e PC<small>questo sito</small></div></div>
 <ol class="steps">
-<li><div><b>L'ingegnere crea il codice del pilota</b><p>In «Sono l'ingegnere» scrive il nome del pilota e gli manda il codice, per esempio K7M-42X, anche su WhatsApp.</p></div></li>
+<li><div><b>L'ingegnere crea il codice</b><p>In «Sono l'ingegnere» preme «Crea il mio codice», per esempio K7M-42X, e lo manda ai piloti, anche su WhatsApp. Lo stesso codice va bene per tutti.</p></div></li>
 <li><div><b>Il pilota attiva la telemetria in LMU</b><p>In Impostazioni, Gameplay, mette «Enable Plugins» su ON. Si fa una volta sola.</p></div></li>
 <li><div><b>Scarica LMU Ingegnere sul PC</b><p>Il programma legge i dati del gioco 50 volte al secondo e parte da solo con Windows. Se Windows avvisa, premi «Ulteriori informazioni» e poi «Esegui comunque».</p><a class="btn pri dlb" href="download/LMU_Ingegnere.exe" download>Scarica per Windows</a></div></li>
-<li><div><b>Scrive il codice nel programma</b><p>Nel programma preme «Squadra» e scrive il codice. Si fa una volta sola: da lì il PC manda la diretta e i giri alla squadra.</p></div></li>
-<li><div><b>Vi vedete in diretta</b><p>L'ingegnere guarda tutti i piloti in «Diretta», dal telefono, dal tablet o dal PC. Il pilota entra qui con il suo codice e vede la sua.</p></div></li>
+<li><div><b>Il pilota scrive il codice nel programma</b><p>Nel programma preme «Collega» e scrive il codice. Si fa una volta sola: da lì il PC manda la diretta e i giri da solo, con il nome del gioco.</p></div></li>
+<li><div><b>Vi vedete in diretta</b><p>Chi ha il codice guarda i piloti in «Diretta dei piloti», dal telefono, dal tablet o dal PC.</p></div></li>
 </ol>
 </article>
 <div style="display:flex;flex-direction:column;gap:10px">
 <article class="tl tmbox" id="tmBox" hidden aria-label="Pilota o ingegnere"></article>
-<article class="tl" aria-label="Stato"><span class="lb">Stato</span><div class="stat"><div><span>Programma per il PC</span><b class="grn">Pronto</b></div><div><span>Server della squadra</span><b class="yel" id="srvSt">Da attivare</b></div><div><span>Dati in questa pagina</span><b>Simulati</b></div></div></article>
+<article class="tl" aria-label="Stato"><span class="lb">Stato</span><div class="stat"><div><span>Programma per il PC</span><b class="grn">Pronto</b></div><div><span>Server</span><b class="yel" id="srvSt">Da attivare</b></div><div><span>Dati in questa pagina</span><b>Simulati</b></div></div></article>
 <article class="tl" aria-label="Cosa arriva dal gioco"><span class="lb">Cosa arriva dal gioco</span>
 <ul class="chan"><li>Posizione 3D di tutte le auto</li><li>Velocità, marcia, giri motore</li><li>Gas, freno e sterzo</li><li>Gomme: temperature, pressioni, usura</li><li>Freni: temperature e usura</li><li>Danni: 8 zone, ala, sospensioni, aerodinamica</li><li>Carburante ed energia virtuale</li><li>Motore, ibrido ed elettronica</li><li>Tempi, settori, classifica e soste</li><li>Bandiere e meteo</li></ul>
 <p class="note" style="margin:4px 0 0">Il programma legge solo i dati del gioco: niente password e niente file personali.</p></article>
@@ -956,7 +959,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 <div class="shbg" data-close></div>
 <div class="shc" role="dialog" aria-modal="true" aria-label="Altre sezioni">
 <div class="shh"><b>Altre sezioni</b><button type="button" class="ib" data-close aria-label="Chiudi"><svg viewBox="0 0 18 18"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
-<a href="#diretta" data-v="diretta"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M4.9 4.9a10 10 0 000 14.2M19.1 4.9a10 10 0 010 14.2"/></svg>Diretta della squadra<small>I dati veri di chi sta guidando</small></a>
+<a href="#diretta" data-v="diretta"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M4.9 4.9a10 10 0 000 14.2M19.1 4.9a10 10 0 010 14.2"/></svg>Diretta dei piloti<small>I dati veri di chi sta guidando</small></a>
 <a href="#squadra" data-v="squadra"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.3"/><circle cx="17.2" cy="9.6" r="2.6"/><path d="M2.8 19.5c.3-3.6 2.8-5.6 6.2-5.6s5.9 2 6.2 5.6M15.6 14.4c2.9-.4 5.1 1.2 5.6 4.6"/></svg>Squadra<small>Piloti online, classifica interna, setup</small></a>
 <a href="#circuiti" data-v="circuiti"><svg viewBox="0 0 24 24"><path d="M5.5 18.5c-3-2.4-2-7.3 1.6-7.3h5.2c2.3 0 2.4-3.1.4-3.9-1.8-.8-1.2-3.4.9-3.4h3.3c3.3 0 5.4 3.1 4.4 6.4l-1.8 5.9c-.7 2.1-2.4 3.3-4.6 3.3H8.6c-1.2 0-2.2-.4-3.1-1z"/></svg>Circuiti e auto<small>Tutte le piste e le auto, DLC compresi</small></a>
 <a href="#collega" data-v="collega"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="9" rx="1.5"/><path d="M7 17h5M9.5 13v4"/><rect x="17" y="9" width="4.5" height="11" rx="1.2"/></svg>Pilota e ingegnere<small>Codice pilota, PC collegato e diretta</small></a>

@@ -18,16 +18,16 @@ Ultimo aggiornamento: 14 dicembre 2026, sera.
 Il Worker `dark-haze-8383` su Cloudflare è collegato a questo repository (Settings, Builds): ogni modifica su `main` viene pubblicata da sola.
 Il segreto `SETUP_CODE` è facoltativo: senza, la squadra la crea chi apre per primo la pagina Collega il PC e ne diventa l'amministratore.
 
-## Come si collegano i piloti
+## Come si collegano pilota e ingegnere
 
-Nel sito c'è la pagina **Pilota e ingegnere** (menu Altro), con due modalità.
+Niente squadre, nomi o PIN: basta un codice. Nel sito c'è la pagina **Pilota e ingegnere** (menu Altro).
 
-1. **Ingegnere.** Sceglie «Sono l'ingegnere» ed entra con nome e PIN; la prima volta crea la squadra. In «Nuovo pilota» scrive il nome e preme «Crea il codice»: esce un codice corto, per esempio K7M-42X. Con «Invia al pilota» lo manda anche su WhatsApp, con le istruzioni. Se il pilota lo perde: «Nuovo codice».
+1. **Ingegnere.** Sceglie «Sono l'ingegnere» e preme «Crea il mio codice»: esce subito un codice, per esempio K7M-42X. Con «Invia ai piloti» lo manda anche su WhatsApp, con il link del programma e i passaggi. Lo stesso codice va bene per tutti i piloti.
 2. **Pilota, sul PC dove gioca.** Scarica LMU Ingegnere dalla stessa pagina e lo apre. Se Windows avvisa: «Ulteriori informazioni», poi «Esegui comunque». In LMU: Impostazioni, Gameplay, «Enable Plugins» su ON.
-3. Nel programma preme **Squadra** e scrive il codice. Si fa una volta sola: il programma lo ricorda e parte con Windows.
-4. **Diretta.** L'ingegnere vede tutti i piloti in «Diretta della squadra», dal telefono, dal tablet o dal PC. Il pilota, con «Sono il pilota» e il suo codice, vede la sua.
+3. Nel programma preme **Collega** e scrive il codice. Si fa una volta sola: il programma lo ricorda e parte con Windows. Il nome del pilota arriva dal gioco.
+4. **Diretta.** Chi ha il codice vede i piloti in «Diretta dei piloti», dal telefono, dal tablet o dal PC. Il pilota può aprire il sito con «Sono il pilota» e lo stesso codice.
 
-Il programma propone da solo il sito da cui è stato scaricato, quindi segue anche un cambio di indirizzo.
+Solo il dispositivo che ha creato il codice può cambiarlo o togliere un pilota. Il programma propone da solo il sito da cui è stato scaricato, quindi segue anche un cambio di indirizzo.
 
 ## Crediti
 
