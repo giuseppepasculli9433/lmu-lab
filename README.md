@@ -1,6 +1,6 @@
 # LMU Lab
 
-Telemetria e ingegneria di gara per Le Mans Ultimate: sito per telefono, tablet e PC (italiano e inglese), server della squadra su Cloudflare e programma per il PC che legge i dati del gioco.
+Telemetria e ingegneria di gara per Le Mans Ultimate: sito per telefono, tablet e PC (italiano e inglese), server su Cloudflare e programma per il PC che legge i dati del gioco.
 
 Sito: l'indirizzo workers.dev del Worker, in Cloudflare, Workers & Pages
 Ultimo aggiornamento: 14 dicembre 2026, sera.
@@ -8,7 +8,7 @@ Ultimo aggiornamento: 14 dicembre 2026, sera.
 ## Cartelle
 
 - `public/` il sito pronto: `index.html`, il volante 3D `wheel.json` e il programma per Windows in `download/`
-- `src/` il server della squadra (Cloudflare Workers con un Durable Object SQLite): piloti, giri e dati in diretta
+- `src/` il server (Cloudflare Workers con un Durable Object SQLite): codici, piloti, giri e dati in diretta
 - `wrangler.jsonc` le impostazioni per Cloudflare
 - `sito/` i sorgenti del sito; `python3 sito/tools/build.py sito` rigenera `sito/index.html`
 - `pc/` il programma per il PC (Go) che legge LMU e manda i dati al server; per rifare l'eseguibile: `cd pc && GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../public/download/LMU_Ingegnere.exe .`
@@ -16,7 +16,6 @@ Ultimo aggiornamento: 14 dicembre 2026, sera.
 ## Pubblicazione
 
 Il Worker `dark-haze-8383` su Cloudflare è collegato a questo repository (Settings, Builds): ogni modifica su `main` viene pubblicata da sola.
-Il segreto `SETUP_CODE` è facoltativo: senza, la squadra la crea chi apre per primo la pagina Collega il PC e ne diventa l'amministratore.
 
 ## Come si collegano pilota e ingegnere
 
