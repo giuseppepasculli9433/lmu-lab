@@ -7,7 +7,6 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[ch]);
 const nf = (x, d) => Number(x).toLocaleString(LOC, {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0});
 const rng = seed => { let s = Math.abs(Math.floor(seed)) % 2147483646 + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
-const gauss = r => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r());
 const hstr = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 function lt(t){ if (!(t > 0) || !isFinite(t)) return '–'; const ms = Math.round(t * 1000), m = Math.floor(ms / 60000), q = ms - m * 60000, s = Math.floor(q / 1000), f = q % 1000; return (m ? m + ':' + String(s).padStart(2, '0') : String(s)) + '.' + String(f).padStart(3, '0'); }
 function hms(t){ t = Math.max(0, Math.round(t)); return Math.floor(t / 3600) + ':' + String(Math.floor(t % 3600 / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
@@ -16,7 +15,7 @@ const giri = n => n + (n === 1 ? ' giro' : ' giri');
 
 // ---------- preferenze (solo comodità di chi guarda) ----------
 const PK = 'lmulab.v1';
-const prefs = {trk: 'spa', cam: 'segui', line: true, col: 'vel', names: true, voice: false, speed: 1, cls: 'all', cf: 'tutti', q: '', qc: '', tabs: {}};
+const prefs = {pid: 0, cam: 'segui', line: true, col: 'vel', names: true, voice: false, speed: 1, cls: 'all', cf: 'tutti', q: '', qc: '', tabs: {}};
 try { const s = JSON.parse(localStorage.getItem(PK) || 'null'); if (s && typeof s === 'object') for (const k in prefs) if (k in s && typeof s[k] === typeof prefs[k]) prefs[k] = s[k]; } catch (e) {}
 if (!prefs.tabs || typeof prefs.tabs !== 'object' || Array.isArray(prefs.tabs)) prefs.tabs = {};
 const save = () => { try { localStorage.setItem(PK, JSON.stringify(prefs)); } catch (e) {} };
@@ -29,38 +28,6 @@ const CLS = {
   GT3: {n: 'LMGT3', col: '#FF9F0A', r: 1.12, vTop: 294, aLat: 20.5, acc: 7.9, brk: 22.5, gears: [0, 90, 127, 163, 200, 241], rpm: [5800, 8300], sh: 'gt', ve: true, cons: 3.95, fuelL: 3.7, tank: 100},
   GTE: {n: 'LMGTE', col: '#40C8E0', sh: 'gt'}
 };
-const TMETA = {
-  spa: {n: 'Spa-Francorchamps', race: '6 Ore di Spa', h: 6, ser: 'WEC', lap: 124.6, w: 13, pit: 27},
-  monza: {n: 'Monza', race: '6 Ore di Monza', h: 6, ser: 'WEC', lap: 96.8, w: 12, pit: 25},
-  imola: {n: 'Imola', race: '6 Ore di Imola', h: 6, ser: 'WEC', lap: 91.3, w: 12, pit: 26},
-  portimao: {n: 'Algarve (Portimão)', race: '6 Ore di Portimão', h: 6, ser: 'WEC', lap: 92.2, w: 13, pit: 24},
-  bahrain: {n: 'Bahrain', race: '8 Ore del Bahrain', h: 8, ser: 'WEC', lap: 109.4, w: 14, pit: 26},
-  lusail: {n: 'Lusail', race: '1812 km del Qatar', h: 10, ser: 'WEC', lap: 101.2, w: 13, pit: 26},
-  cota: {n: 'Circuit of the Americas', race: '6 Ore di Austin', h: 6, ser: 'WEC', lap: 113.6, w: 14, pit: 27},
-  interlagos: {n: 'Interlagos', race: '6 Ore di San Paolo', h: 6, ser: 'WEC', lap: 84.6, w: 13, pit: 24},
-  watkins: {n: 'Watkins Glen', race: '6 Ore di Watkins Glen', h: 6, ser: 'WEC', lap: 93.5, w: 11, pit: 24},
-  silverstone: {n: 'Silverstone', race: '4 Ore di Silverstone', h: 4, ser: 'ELMS', lap: 101.5, w: 14, pit: 25},
-  paulricard: {n: 'Paul Ricard', race: '4 Ore di Le Castellet', h: 4, ser: 'ELMS', lap: 103, w: 13, pit: 25},
-  barcellona: {n: 'Barcellona-Catalogna', race: '4 Ore di Barcellona', h: 4, ser: 'ELMS', lap: 90.5, w: 13, pit: 24}
-};
-const FIELD = {
-  WEC: [['HY', 'Ferrari 499P', 27, 1], ['HY', 'Toyota GR010 Hybrid', 14], ['HY', 'Porsche 963', 41], ['HY', 'Cadillac V-Series.R', 33], ['HY', 'Peugeot 9X8 2024', 39], ['HY', 'BMW M Hybrid V8', 22], ['HY', 'Alpine A424', 31], ['HY', 'Aston Martin Valkyrie AMR-LMH', 10],
-    ['P2', 'Oreca 07 Gibson', 28], ['P2', 'Oreca 07 Gibson', 34], ['P2', 'Oreca 07 Gibson', 65],
-    ['GT3', 'Ferrari 296 LMGT3', 71, 2], ['GT3', 'Porsche 911 LMGT3 R (992)', 19], ['GT3', 'BMW M4 LMGT3', 44], ['GT3', 'Chevrolet Corvette Z06 LMGT3.R', 70], ['GT3', 'Aston Martin Vantage AMR LMGT3 Evo', 58], ['GT3', 'McLaren 720S LMGT3 Evo', 57], ['GT3', 'Lexus RC F LMGT3', 78]],
-  ELMS: [['P2', 'Oreca 07 Gibson', 27, 1], ['P2', 'Oreca 07 Gibson', 14], ['P2', 'Oreca 07 Gibson', 41], ['P2', 'Oreca 07 Gibson', 33], ['P2', 'Oreca 07 Gibson', 22],
-    ['P3', 'Ligier JS P325', 15], ['P3', 'Ligier JS P325', 35], ['P3', 'Ginetta G61-LT-P325 Evo', 17], ['P3', 'Duqueine D09', 4], ['P3', 'Adess AD25', 13],
-    ['GT3', 'Ferrari 296 LMGT3', 71, 2], ['GT3', 'Porsche 911 LMGT3 R (992)', 19], ['GT3', 'Aston Martin Vantage AMR LMGT3 Evo', 58], ['GT3', 'Lamborghini Huracán LMGT3 Evo2', 63], ['GT3', 'Mercedes-AMG LMGT3', 74]]
-};
-const DRV = {
-  'Marco R.': {si: 0, sk: 1.0012, ini: 'MR', you: true},
-  'Luca B.': {si: 2, sk: 1.0004, ini: 'LB'},
-  'Giulia F.': {si: 1, sk: 1.0028, ini: 'GF'},
-  'Andrea M.': {si: 0, sk: 1.0046, ini: 'AM'},
-  'Simone T.': {si: 1, sk: 1.0031, ini: 'ST'},
-  'Federica C.': {si: 2, sk: 1.0019, ini: 'FC'}
-};
-const TEAM = {1: ['Marco R.', 'Luca B.'], 2: ['Giulia F.', 'Andrea M.']};
-const OPP = ['K. Weber', 'J. Dupont', 'T. Smith', 'H. Sato', 'P. Costa', 'L. Martin', 'S. Novak', 'A. Moreau', 'R. Jensen', 'D. Silva', 'M. Kowalski', 'E. García', 'N. Petrov', 'O. Lindqvist', 'B. Laurent', 'C. Müller', 'I. Hansen', 'Y. Tanaka'];
 const PKG = {inc: ['Incluso', '#0F2E19', '#8EF0A8', 'inclusi'], p24: ['', '#2A1740', '#DDB2FF', '2024'], elms: ['', '#0B2440', '#8CC8FF', 'elms'], usa: ['', '#3A2A06', '#FFD580', 'usa'], soon: ['', '#27282E', '#C9CED6', 'usa']};
 const CT = [
   ['Circuit de la Sarthe', 'Le Mans · Francia', 'Layout: 24 Ore, Mulsanne senza chicane', 'inc', '', '', 13.626],
@@ -103,7 +70,6 @@ const SHP = {
     wing: [-2.1, 1.36, 1.8, .38], wr: .345, ww: .32, wx: [1.45, -1.45], wz: .84, lf: [2.25, .56, .62], lr: [-2.37, .72], num: [-.2, .5, 1.03], np: .55}
 };
 const TYN = ['Ant. sx', 'Ant. dx', 'Post. sx', 'Post. dx'];
-const TYL = ['Anteriore sinistra', 'Anteriore destra', 'Posteriore sinistra', 'Posteriore destra'];
 const tcol = t => t < 75 ? '#64A8FF' : t <= 104 ? '#30D158' : t <= 110 ? '#FFD60A' : '#FF453A';
 
 // ---------- circuito: dai dati aperti a una linea liscia ogni 4 m ----------
@@ -112,45 +78,10 @@ const TC = {};
 function box(a, r){ const N = a.length, o = new Float64Array(N), w = 2 * r + 1; let s = 0; for (let k = -r; k <= r; k++) s += a[((k % N) + N) % N]; for (let i = 0; i < N; i++){ o[i] = s / w; s += a[(i + r + 1) % N] - a[(i - r + N) % N]; } return o; }
 const gsm = (a, sig) => { const r = Math.max(1, Math.round(sig)); return box(box(box(a, r), r), r); };
 function curv(X, Z, k){ const N = X.length, K = new Float64Array(N); for (let i = 0; i < N; i++){ const a = (i - k + N) % N, b = (i + k) % N; const ax = X[i] - X[a], az = Z[i] - Z[a], bx = X[b] - X[i], bz = Z[b] - Z[i], cx = X[b] - X[a], cz = Z[b] - Z[a]; const d = Math.hypot(ax, az) * Math.hypot(bx, bz) * Math.hypot(cx, cz); K[i] = d > 1e-9 ? -2 * (ax * bz - az * bx) / d : 0; } return K; }
-function buildTrack(id){
+// dalla linea centrale (N punti alla stessa distanza) a tutto quello che serve: direzioni, curve, settori, vicinanze
+function makeTrack(id, M, x, z, L){
   if (TC[id]) return TC[id];
-  const M = TMETA[id], raw = TRK[id].pts, P = [];
-  for (let i = 0; i + 1 < raw.length; i += 2) P.push([raw[i], raw[i + 1]]);
-  const n0 = P.length, dense = [];
-  const tj = (a, b) => Math.max(1e-3, Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])));
-  for (let i = 0; i < n0; i++){
-    const p0 = P[(i - 1 + n0) % n0], p1 = P[i], p2 = P[(i + 1) % n0], p3 = P[(i + 2) % n0];
-    const t1 = tj(p0, p1), t2 = t1 + tj(p1, p2), t3 = t2 + tj(p2, p3);
-    const m = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 1.5));
-    for (let k = 0; k < m; k++){
-      const u = t1 + (t2 - t1) * k / m, q = [0, 0];
-      for (let c = 0; c < 2; c++){
-        const A1 = ((t1 - u) * p0[c] + u * p1[c]) / t1;
-        const A2 = ((t2 - u) * p1[c] + (u - t1) * p2[c]) / (t2 - t1);
-        const A3 = ((t3 - u) * p2[c] + (u - t2) * p3[c]) / (t3 - t2);
-        const B1 = ((t2 - u) * A1 + u * A2) / t2;
-        const B2 = ((t3 - u) * A2 + (u - t1) * A3) / (t3 - t1);
-        q[c] = ((t2 - u) * B1 + (u - t1) * B2) / (t2 - t1);
-      }
-      dense.push(q);
-    }
-  }
-  const nd = dense.length, cum = new Float64Array(nd + 1);
-  for (let i = 0; i < nd; i++){ const a = dense[i], b = dense[(i + 1) % nd]; cum[i + 1] = cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1]); }
-  const N = Math.round(cum[nd] / 4);
-  let x = new Float64Array(N), z = new Float64Array(N), j = 0;
-  for (let i = 0; i < N; i++){
-    const s = i * cum[nd] / N;
-    while (j < nd - 1 && cum[j + 1] < s) j++;
-    const a = dense[j], b = dense[(j + 1) % nd], f = clamp((s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]), 0, 1);
-    x[i] = a[0] + (b[0] - a[0]) * f; z[i] = a[1] + (b[1] - a[1]) * f;
-  }
-  x = gsm(x, 1); z = gsm(z, 1);
-  let L = 0; for (let i = 0; i < N; i++){ const k = (i + 1) % N; L += Math.hypot(x[k] - x[i], z[k] - z[i]); }
-  const ks0 = TRK[id].len ? TRK[id].len / L : 1;
-  for (let i = 0; i < N; i++){ x[i] *= ks0; z[i] *= ks0; }
-  L *= ks0;
-  const ds = L / N, tx = new Float64Array(N), tz = new Float64Array(N), nx = new Float64Array(N), nz = new Float64Array(N);
+  const N = x.length, ds = L / N, tx = new Float64Array(N), tz = new Float64Array(N), nx = new Float64Array(N), nz = new Float64Array(N);
   for (let i = 0; i < N; i++){ const a = (i - 1 + N) % N, b = (i + 1) % N, dx = x[b] - x[a], dz = z[b] - z[a], l = Math.hypot(dx, dz) || 1; tx[i] = dx / l; tz[i] = dz / l; nx[i] = tz[i]; nz[i] = -tx[i]; }
   const kap = gsm(curv(x, z, 2), 2), ks = gsm(kap, 4);
   const thr = 1 / 320, runs = [];
@@ -195,95 +126,6 @@ function buildTrack(id){
 }
 
 // ---------- traiettoria ideale (curvatura minima) e profilo di velocità ----------
-const STY = [{m: 1.15, sc: [26, 13, 6, 3], sh: 0}, {m: 1.6, sc: [22, 11, 5, 2], sh: -2}, {m: 1.3, sc: [30, 15, 7, 3], sh: 3}];
-function rline(T, st){
-  const N = T.N, lim = T.w / 2 - st.m, X = new Float64Array(N), Z = new Float64Array(N);
-  let n = new Float64Array(N);
-  for (const k of st.sc){
-    for (let it = 0; it < 34; it++){
-      for (let i = 0; i < N; i++){ X[i] = T.x[i] + T.nx[i] * n[i]; Z[i] = T.z[i] + T.nz[i] * n[i]; }
-      for (let i = 0; i < N; i++){
-        const a = (i - k + N) % N, b = (i + k) % N;
-        const tg = ((X[a] + X[b]) / 2 - T.x[i]) * T.nx[i] + ((Z[a] + Z[b]) / 2 - T.z[i]) * T.nz[i];
-        const v = n[i] + .7 * (tg - n[i]);
-        n[i] = v > lim ? lim : v < -lim ? -lim : v;
-      }
-    }
-  }
-  n = gsm(n, 2);
-  if (st.sh){ const o = new Float64Array(N); for (let i = 0; i < N; i++) o[i] = n[(i - st.sh + N) % N]; n = o; }
-  for (let i = 0; i < N; i++) n[i] = clamp(n[i], -lim, lim);
-  return n;
-}
-function lineArr(T, n){
-  const N = T.N, X = new Float32Array(N), Z = new Float32Array(N), seg = new Float64Array(N);
-  for (let i = 0; i < N; i++){ X[i] = T.x[i] + T.nx[i] * n[i]; Z[i] = T.z[i] + T.nz[i] * n[i]; }
-  for (let i = 0; i < N; i++){ const j = (i + 1) % N; seg[i] = Math.hypot(X[j] - X[i], Z[j] - Z[i]) || 1e-3; }
-  return {X, Z, seg};
-}
-function vprof(K, seg, C, g){
-  const N = K.length, vc = new Float64Array(N), vf = new Float64Array(N), vb = new Float64Array(N), v = new Float64Array(N), vT = C.vTop / 3.6;
-  for (let i = 0; i < N; i++) vc[i] = Math.min(vT, Math.sqrt(C.aLat * g / Math.max(Math.abs(K[i]), 1e-6)));
-  let m = 0; for (let i = 1; i < N; i++) if (vc[i] < vc[m]) m = i;
-  vf[m] = vc[m];
-  for (let k = 1; k <= N; k++){ const i = (m + k - 1) % N, j = (m + k) % N, w = vf[i], a = C.acc * g * Math.max(.1, 1 - Math.pow(w / vT, 2.2)); vf[j] = Math.min(vc[j], Math.sqrt(w * w + 2 * a * seg[i])); }
-  vb[m] = vc[m];
-  for (let k = 1; k <= N; k++){ const i = (m - k + 1 + N) % N, j = (m - k + N) % N, w = vb[i], b = C.brk * g * (.55 + .45 * Math.pow(w / vT, 2)); vb[j] = Math.min(vc[j], Math.sqrt(w * w + 2 * b * seg[j])); }
-  for (let i = 0; i < N; i++) v[i] = Math.min(vf[i], vb[i]);
-  return v;
-}
-const ltime = (v, seg) => { let t = 0; const N = v.length; for (let i = 0; i < N; i++) t += seg[i] / ((v[i] + v[(i + 1) % N]) / 2); return t; };
-function getLine(T, si){
-  if (T.ln[si]) return T.ln[si];
-  const n = rline(T, STY[si]), a = lineArr(T, n);
-  a.n = n; a.K = gsm(curv(a.X, a.Z, 2), 2);
-  return (T.ln[si] = a);
-}
-function calib(T, cls){
-  if (T.g[cls]) return T.g[cls];
-  const C = CLS[cls], L0 = getLine(T, 0), target = T.M.lap * C.r;
-  let lo = .25, hi = 3.2;
-  for (let it = 0; it < 26; it++){ const g = (lo + hi) / 2; if (ltime(vprof(L0.K, L0.seg, C, g), L0.seg) > target) lo = g; else hi = g; }
-  return (T.g[cls] = (lo + hi) / 2);
-}
-function derive(T, p){
-  const C = CLS[p.cls], N = T.N, v = p.v, seg = p.seg, vT = C.vTop / 3.6, g = p.g, t = new Float64Array(N + 1);
-  for (let i = 0; i < N; i++) t[i + 1] = t[i] + seg[i] / ((v[i] + v[(i + 1) % N]) / 2);
-  const thr = new Float32Array(N), brk = new Float32Array(N), gear = new Uint8Array(N), rpm = new Float32Array(N);
-  for (let i = 0; i < N; i++){
-    const j = (i + 1) % N, a = (v[j] * v[j] - v[i] * v[i]) / (2 * seg[i]), q = v[i] / vT;
-    const am = C.acc * g * Math.max(.1, 1 - Math.pow(Math.min(q, 1), 2.2)), bm = C.brk * g * (.55 + .45 * q * q);
-    let th, br = 0;
-    if (q > .993) th = 1;
-    else if (a > .3) th = clamp(.42 + .58 * a / am, 0, 1);
-    else if (a < -1.2){ th = 0; br = clamp(-a / bm, 0, 1); }
-    else th = clamp(.2 + .5 * q * q, 0, .8);
-    thr[i] = th; brk[i] = br;
-    const kmh = v[i] * 3.6; let gr = 1;
-    for (let k = 1; k < C.gears.length; k++) if (kmh >= C.gears[k]) gr = k + 1;
-    gear[i] = gr;
-    const lo = C.gears[gr - 1], hi = gr < C.gears.length ? C.gears[gr] : C.vTop;
-    rpm[i] = C.rpm[0] + (C.rpm[1] - C.rpm[0]) * clamp((kmh - lo) / Math.max(1, hi - lo), 0, 1);
-  }
-  Object.assign(p, {t, T: t[N], tS: [t[T.sec[0]], t[T.sec[1]]], thr: Float32Array.from(gsm(thr, 1.5)), brk: Float32Array.from(gsm(brk, 1)), gear, rpm});
-  return p;
-}
-function mkProf(T, cls, si){
-  const key = cls + si;
-  if (T.pf[key]) return T.pf[key];
-  const g = calib(T, cls), Ln = getLine(T, si);
-  return (T.pf[key] = derive(T, {cls, si, g, n: Ln.n, X: Ln.X, Z: Ln.Z, seg: Ln.seg, v: vprof(Ln.K, Ln.seg, CLS[cls], g)}));
-}
-function variant(T, base, seed, sig){
-  const r = rng(seed), N = T.N, v = Float64Array.from(base.v), n = Float64Array.from(base.n), lim = T.w / 2 - .9;
-  for (const c of T.corners){
-    const av = gauss(r) * sig, an = gauss(r) * .5, ctr = c.apex - 5, w = 11;
-    for (let d = -33; d <= 33; d++){ const i = (ctr + d + N) % N, e = Math.exp(-(d * d) / (w * w)); v[i] *= 1 + av * e; n[i] += an * e; }
-  }
-  for (let i = 0; i < N; i++) n[i] = clamp(n[i], -lim, lim);
-  const er = addErrs(T, base, v, seed, sig), a = lineArr(T, n);
-  return errInputs(derive(T, {cls: base.cls, si: base.si, g: base.g, n, X: a.X, Z: a.Z, seg: a.seg, v}), er);
-}
 function idxAt(p, tn, h){
   const t = p.t, N = p.v.length;
   let i = h.hi | 0;
@@ -293,184 +135,6 @@ function idxAt(p, tn, h){
   return i + clamp((tn - t[i]) / Math.max(1e-6, t[i + 1] - t[i]), 0, 1);
 }
 const tAtF = (p, fi) => { const i = Math.min(p.v.length - 1, Math.floor(fi)); return p.t[i] + (fi - i) * (p.t[i + 1] - p.t[i]); };
-
-// ---------- gara simulata ----------
-let R = null;
-function startRace(id, seed){
-  const T = buildTrack(id), M = T.M, r = rng(seed), cars = [];
-  const opp = OPP.slice();
-  for (let k = opp.length - 1; k > 0; k--){ const j = Math.floor(r() * (k + 1)); const s = opp[k]; opp[k] = opp[j]; opp[j] = s; }
-  let oi = 0;
-  FIELD[M.ser].forEach((d, k) => {
-    const cls = d[0], C = CLS[cls], drvs = d[3] ? TEAM[d[3]] : [opp[oi++ % opp.length]], dv = DRV[drvs[0]];
-    const c = {k, cls, model: d[1], num: d[2], team: !!d[3], you: d[3] === 1, drvs, di: 0, drv: drvs[0],
-      si: dv ? dv.si : Math.floor(r() * 3), skill: dv ? dv.sk : 1.0009 + gauss(r) * .0034, cons: d[3] ? .0021 : .0014 + r() * .0018,
-      lapT: -k * .35, lapStart: 0, lap: 0, sec: 0, sp: [0, 0], last: 0, lastS: null, best: 0, db: {},
-      e: 1, fuel: C.tank, wear: [1, 1, 1, 1], tyreAge: 0, tset: 0, tyreSt: d[3] === 1 ? 2 : (r() < .5 ? 1 : 2), stint: 1, stintLaps: 0, stintT0: 0, stops: 0,
-      pit: 0, fin: false, finT: 0, fi: 0, hi: 0, lat: 0, latT: 0, hist: [], seed: 0, outLap: false, pace: 1, lp: null, dm: newDmg(), bw: [1, 1, 1, 1], el: mkEl(cls)};
-    c.prof = mkProf(T, cls, c.si);
-    cars.push(c);
-  });
-  R = {T, M, cars, t: 0, dur: M.h * 3600, rnd: r, seed, msgs: [], lastMsg: -99, cb: {}, flag: null, nextFlag: 700 + r() * 900, done: false, doneT: 0, ff: true,
-    lastTraffic: -99, lastTyre: -99, lastGapLap: 0, rid: (R ? R.rid : 0) + 1, you: cars.find(c => c.you), mate: cars.find(c => c.team && !c.you), air: 19, trkT: 27, lapsSeen: 0};
-  cars.forEach(c => newLap(c, 0));
-  const target = R.dur * (.36 + r() * .04);
-  let forced = false;
-  while (R.t < target){ stepRace(.5); if (!forced && R.t > target - 420){ forced = true; contact(R.you, 1, 1); } }
-  R.ff = false;
-  R.msgs = R.msgs.slice(-6);
-  say('info', 'Collegato alla ' + M.race + ': sei in gara con la #' + R.you.num + '. Dati simulati.', true);
-}
-function say(k, tx, force){
-  if (!force && R.t - R.lastMsg < 7) return;
-  R.lastMsg = R.t;
-  R.msgs.push({t: R.t, k, tx});
-  if (R.msgs.length > 40) R.msgs.splice(0, R.msgs.length - 40);
-  if (!R.ff){ UI.radioDirty = true; speak(tx); }
-}
-const needOf = c => CLS[c.cls].cons / 100 * R.T.L / 7004;
-const lapEst = c => c.prof.T * c.skill;
-function boxIn(c){ const need = needOf(c); let e = c.e, k = 0; do { e -= need; k++; } while (e >= need * 1.12 && k < 99); return k; }
-function newLap(c, tc){
-  c.lapStart = tc; c.sec = 0; c.sp = [0, 0]; c.hi = 0;
-  let p = c.skill * (1 + .0006 * c.tyreAge) * (1 - .00016 * c.stintLaps) * (1 + gauss(R.rnd) * c.cons);
-  if (c.outLap) p *= 1.011;
-  if (CLS[c.cls].r <= 1.035) p *= 1 + Math.abs(gauss(R.rnd)) * .0011;
-  if (R.flag) p *= 1.003;
-  p *= 1 + dmgPen(c.dm);
-  if (c.dm.flat.some(Boolean)) p *= 1.2;
-  c.pace = p;
-  c.seed = Math.floor(R.rnd() * 1e9);
-  c.lp = c.team ? variant(R.T, c.prof, c.seed, .011) : null;
-}
-function lapDone(c, tc){
-  const C = CLS[c.cls], T = R.T, kL = T.L / 7004, rr = R.rnd;
-  const ltm = tc - c.lapStart, s1 = c.sp[0], s2 = c.sp[1] - c.sp[0], s3 = ltm - c.sp[1];
-  const wasOut = c.outLap; c.outLap = false;
-  c.lap++;
-  const clean = !wasOut && c.lap > 1;
-  c.last = ltm; c.lastS = [s1, s2, s3];
-  let pb = false;
-  if (clean){
-    if (!c.best || ltm < c.best) c.best = ltm;
-    const d = c.db[c.drv] || (c.db[c.drv] = {t: 0, s: [0, 0, 0], lp: null, pace: 1, n: 0});
-    if (!d.t || ltm < d.t){ d.t = ltm; d.lp = c.lp || c.prof; d.pace = c.pace; d.n = c.lap; pb = true; }
-    for (let k = 0; k < 3; k++) if (!d.s[k] || c.lastS[k] < d.s[k]) d.s[k] = c.lastS[k];
-    const cb = R.cb[c.cls] || (R.cb[c.cls] = {t: 0, by: '', num: 0, s: [0, 0, 0]});
-    if (!cb.t || ltm < cb.t){
-      if (c.you && !R.ff && cb.t) say('good', 'Giro più veloce della classe: ' + lt(ltm) + '. Grande!', true);
-      cb.t = ltm; cb.by = c.drv; cb.num = c.num;
-    }
-    for (let k = 0; k < 3; k++) if (!cb.s[k] || c.lastS[k] < cb.s[k]) cb.s[k] = c.lastS[k];
-  }
-  const used = C.cons / 100 * kL * (1 + gauss(rr) * .015), fu = C.fuelL * kL * (1 + gauss(rr) * .015);
-  c.e = Math.max(0, c.e - used); c.fuel = Math.max(0, c.fuel - fu);
-  const wr = T.side < 0 ? [1.9, 1.5, 1.45, 1.25] : [1.5, 1.9, 1.25, 1.45];
-  for (let k = 0; k < 4; k++) c.wear[k] = Math.max(.05, c.wear[k] - wr[k] / 100 * kL * (1 + gauss(rr) * .08));
-  for (let k = 0; k < 4; k++) c.bw[k] = Math.max(.05, c.bw[k] - (k < 2 ? .0032 : .0024) * kL * (1 + (k % 2 === 0 ? .06 : -.04) * (T.side < 0 ? 1 : -1)));
-  if (c.team){ if (rr() < .06) c.el.bias = clamp(c.el.bias + (rr() < .5 ? -.002 : .002), .5, .6); if (rr() < .04) c.el.tc = clamp(c.el.tc + (rr() < .5 ? -1 : 1), 1, c.el.tcMax); }
-  c.tyreAge++; c.stintLaps++;
-  if (c.team) c.hist.push({n: c.lap, t: ltm, s: c.lastS.slice(), drv: c.drv, si: c.si, seed: c.seed, pace: c.pace, out: wasOut, clean, used, fu, wear: (c.wear[0] + c.wear[1] + c.wear[2] + c.wear[3]) / 4, box: false, pb, err: c.lp && c.lp.err ? c.lp.err : null});
-  if (c.you) UI.lapsDirty = true;
-  if (tc >= R.dur){
-    c.fin = true; c.finT = tc;
-    if (c.you && !R.ff){ const oc = order().filter(o => o.cls === c.cls); say('good', 'Bandiera a scacchi! Chiudi ' + (oc.indexOf(c) + 1) + 'º di classe. Grazie ragazzi.', true); }
-    return;
-  }
-  if (c.you) radioLap(c, ltm, pb, wasOut);
-  const lapsLeft = (R.dur - tc) / lapEst(c), need = needOf(c);
-  if ((c.e < need * 1.12 || c.fuel < C.fuelL * kL * 1.1 || c.dm.wing || c.dm.flat.some(Boolean)) && lapsLeft > .9) pitIn(c, tc);
-  newLap(c, tc);
-}
-function pitIn(c, tc){
-  const C = CLS[c.cls], kL = R.T.L / 7004, need = needOf(c), rr = R.rnd;
-  const lapsLeft = Math.max(0, (R.dur - tc) / lapEst(c)) + 1;
-  const tgt = Math.min(1, lapsLeft * need * 1.03 + need * .4), add = Math.max(0, tgt - c.e);
-  c.tset++;
-  const dmg = c.dm, est = repairEst(dmg), fix = hasDmg(dmg) && (heavy(dmg) || dmgPen(dmg) * lapEst(c) * Math.max(0, lapsLeft - 1) > est * 1.1);
-  const tyres = c.tset >= c.tyreSt || Math.min(c.wear[0], c.wear[1], c.wear[2], c.wear[3]) < .4 || dmg.flat.some(Boolean);
-  const swap = c.team && c.stint % 2 === 0;
-  const stat = 4.5 + add * 32 + (tyres ? 13 : 0) + (swap ? 5 : 0) + (fix ? est : 0) + rr() * 1.5;
-  c.pit = R.M.pit + stat;
-  c.pitInfo = {tyres, add, swap, stat, fix: fix ? est : 0};
-  if (fix) c.dm = Object.assign(newDmg(), {log: dmg.log});
-  else if (tyres) dmg.flat = [false, false, false, false];
-  c.e = Math.min(1, c.e + add); c.fuel = Math.min(C.tank, c.fuel + add / need * C.fuelL * kL);
-  if (tyres){ c.wear = [1, 1, 1, 1]; c.tyreAge = 0; c.tset = 0; }
-  c.stops++; c.stint++; c.stintLaps = 0; c.outLap = true;
-  if (c.hist.length) c.hist[c.hist.length - 1].box = true;
-  if (swap){
-    c.di = (c.di + 1) % c.drvs.length; c.drv = c.drvs[c.di];
-    const dv = DRV[c.drv]; c.si = dv.si; c.skill = dv.sk; c.prof = mkProf(R.T, c.cls, c.si); c.relabel = true;
-  }
-  if (c.you && !R.ff) say('box', 'Box, box. ' + (tyres ? 'Gomme nuove, ' : 'Stesse gomme, ') + (C.ve ? "energia" : 'carburante') + ' al ' + Math.round(c.e * 100) + '%' + (c.pitInfo.fix ? ', ripariamo i danni (+' + c.pitInfo.fix + ' s)' : '') + (swap ? ', cambio pilota: entra ' + c.drv : '') + '.', true);
-}
-function pitOut(c){
-  c.stintT0 = R.t;
-  if (c.you && !R.ff && c.pitInfo) say('good', 'Sosta fatta: ' + nf(c.pitInfo.stat, 1) + ' secondi da fermi. In pista ' + c.drv + ', spingi.', true);
-}
-function radioLap(c, ltm, pb, wasOut){
-  if (R.ff && R.t < R.dur * .3) return;
-  const C = CLS[c.cls], k = boxIn(c), lapsLeft = (R.dur - R.t) / lapEst(c);
-  if (pb && !wasOut && c.lap > 2) say('good', 'Giro ' + c.lap + ' in ' + lt(ltm) + ': è il tuo migliore. Continua così.');
-  if (lapsLeft > k + .5){
-    if (k === 3) say('box', (C.ve ? 'Energia' : 'Carburante') + ' per 3 giri: box alla fine del giro ' + (c.lap + 3) + '.', true);
-    else if (k === 1) say('box', 'Box, box: rientra alla fine di questo giro.', true);
-  }
-  if (hasDmg(c.dm) && !heavy(c.dm) && c.lap - (R.lastDmgLap || 0) >= 8){ R.lastDmgLap = c.lap; const est = repairEst(c.dm), l1 = dmgPen(c.dm) * lapEst(c); say('info', 'I danni ci costano circa ' + nf(l1, 2) + ' secondi al giro. ' + (l1 * lapsLeft > est * 1.1 ? 'Li ripariamo alla prossima sosta: circa ' + est + ' secondi.' : 'Non conviene ripararli: la riparazione costa ' + est + ' secondi.')); }
-  if (c.lap - R.lastGapLap >= 6 && !R.ff){
-    R.lastGapLap = c.lap;
-    const oc = order().filter(o => o.cls === c.cls), i = oc.indexOf(c), ah = oc[i - 1], bh = oc[i + 1];
-    let tx = 'Sei ' + (i + 1) + 'º di classe.';
-    if (ah) tx += ' Davanti la #' + ah.num + ' a ' + nf(gapSec(ah, c), 1) + ' secondi.';
-    if (bh) tx += ' Dietro la #' + bh.num + ' a ' + nf(gapSec(c, bh), 1) + '.';
-    say('info', tx);
-  }
-}
-function stepRace(dt){
-  R.t += dt;
-  for (const c of R.cars){
-    if (c.fin) continue;
-    if (c.pit > 0){
-      c.pit -= dt;
-      if (c.pit > 0) continue;
-      c.lapT = -c.pit; c.pit = 0; pitOut(c);
-    } else c.lapT += dt;
-    let p = c.lp || c.prof;
-    if (c.lapT >= p.T * c.pace){
-      const over = c.lapT - p.T * c.pace;
-      lapDone(c, R.t - over);
-      if (c.fin){ c.fi = 0; continue; }
-      if (c.pit > 0){ c.lapT = 0; c.fi = 0; continue; }
-      c.lapT = over; p = c.lp || c.prof;
-    }
-    const tn = Math.max(0, c.lapT) / c.pace;
-    while (c.sec < 2 && tn >= p.tS[c.sec]){ c.sp[c.sec] = R.t - (tn - p.tS[c.sec]) * c.pace - c.lapStart; c.sec++; }
-    c.fi = idxAt(p, tn, c);
-  }
-  if (R.t > 90) for (const c of R.cars){ if (c.pit > 0 || c.fin) continue; if (R.rnd() < (CLS[c.cls].r > 1.05 ? .85 : .55) / 3600 * dt) contact(c, pickZ(), R.rnd() < .22 ? 2 : 1); }
-  if (R.flag && R.t > R.flag.until){ R.flag = null; say('info', 'Pista libera: bandiera verde in tutti i settori.', true); }
-  if (!R.flag && R.t > R.nextFlag && R.t < R.dur - 400){
-    const s = Math.floor(R.rnd() * 3), why = ['un\'auto ferma a bordo pista', 'detriti in traiettoria', 'un testacoda'][Math.floor(R.rnd() * 3)];
-    R.flag = {s, until: R.t + 30 + R.rnd() * 45}; R.nextFlag = R.t + 900 + R.rnd() * 1300;
-    say('flag', 'Bandiera gialla nel settore ' + (s + 1) + ' per ' + why + ': rallenta e niente sorpassi.', true);
-  }
-  if (!R.done && R.t > R.dur && R.cars.every(c => c.fin)){ R.done = true; R.doneT = R.t; }
-}
-const dist = c => c.lap + (c.pit > 0 || c.fin ? 0 : c.fi / R.T.N);
-const order = () => R.cars.slice().sort((a, b) => (dist(b) - dist(a)) || ((a.finT || 0) - (b.finT || 0)));
-const gapSec = (a, b) => (dist(a) - dist(b)) * lapEst(b);
-function gapStr(a, b){ const d = dist(a) - dist(b); if (d >= 1){ const n = Math.floor(d); return '+' + giri(n); } return '+' + (d * lapEst(b)).toFixed(3); }
-function liveChecks(){
-  const c = R.you, T = R.T; if (c.pit > 0 || c.fin) return;
-  // micro errori appena fatti: l'ingegnere li dice via radio
-  const lp = c.lp; if (lp && lp.err) for (const e of lp.err){ if (e.said || !(c.fi > e.b && c.fi - e.b < 260)) continue; e.said = true; say('info', ERRT[e.k].n + ' in curva ' + e.n + ': ' + nf(e.loss, 2) + ' s persi. ' + ERRT[e.k].fix); break; }
-  if (R.t - R.lastTraffic > 55){
-    const sl = R.cars.filter(o => o !== c && o.pit <= 0 && !o.fin && CLS[o.cls].r > CLS[c.cls].r + .02 && ((o.fi - c.fi + T.N) % T.N) * T.ds < 400);
-    if (sl.length){ R.lastTraffic = R.t; const by = {}; sl.forEach(o => { const n = CLS[o.cls].n; by[n] = (by[n] || 0) + 1; }); say('warn', 'Traffico nei prossimi 400 metri: ' + Object.keys(by).map(n => by[n] + ' ' + n).join(' e ') + '. Scegli bene dove passare.'); }
-  }
-  if (c.tt && R.t - R.lastTyre > 160){ const k = c.tt.findIndex(t => t > 103); if (k >= 0){ R.lastTyre = R.t; say('warn', TYL[k] + ' a ' + Math.round(c.tt[k]) + ' gradi: alleggerisci in ingresso curva per un giro.'); } }
-}
 
 // ---------- voce ----------
 function speak(tx){
@@ -485,161 +149,12 @@ function initLive(){
   ['hFlag', 'hTrk', 'hPos', 'hLeft', 'cName', 'dVal', 'dBar', 'dState', 'tCur', 'tLast', 'tBest', 'secs', 'pPos', 'pCls', 'pAh', 'pAhN', 'pBh', 'pBhN', 'eLbl', 'eBig', 'eLaps', 'eBar', 'eBox2', 'eCons', 'eStops', 'gG', 'gS', 'pT', 'pB', 'rB', 'rV', 'tyQ', 'tyD', 'sChips', 'sInfo', 'mapInfo', 'mLeg', 'mFlag', 'mFlagT', 'mNear', 'iT', 'iTv', 'iB', 'iBv', 'iS', 'iSv', 'iV', 'iG', 'gTxt', 'rL', 'lpK', 'lpSum', 'lpTitle', 'lTE'].forEach(id => { LV[id] = $('#' + id); });
   LV.sBody = $('#sT tbody'); LV.lBody = $('#lT tbody');
 }
-function scol(c, k, t){ const cb = R.cb[c.cls], d = c.db[c.drv]; if (cb && cb.s[k] && t <= cb.s[k] + 5e-4) return 'pur'; if (d && d.s[k] && t <= d.s[k] + 5e-4) return 'grn'; return 'yel'; }
-const flagOf = () => R.t >= R.dur ? 'chk' : R.flag ? 'yel' : 'grn';
 const FLC = {grn: '#30D158', yel: '#FFD60A', chk: 'repeating-conic-gradient(#fff 0 25%, #000 0 50%) 50% / 6px 6px'};
-function updHead(){
-  const c = R.you, C = CLS[c.cls], oc = order().filter(x => x.cls === c.cls), fl = flagOf();
-  R.air = 18.5 + 3 * Math.sin(R.t / 9000 * Math.PI); R.trkT = R.air + 7 + 3 * Math.sin(R.t / 7000 * Math.PI + 1);
-  LV.hFlag.style.background = FLC[fl];
-  LV.hFlag.title = fl === 'chk' ? 'Bandiera a scacchi' : fl === 'yel' ? 'Bandiera gialla' : 'Bandiera verde';
-  LV.hTrk.textContent = R.M.race;
-  LV.hPos.innerHTML = 'P' + (oc.indexOf(c) + 1) + '<span class="hq3"> ' + C.n + '</span>';
-  LV.hLeft.textContent = R.t >= R.dur ? (R.done ? 'Finita' : 'Ultimo giro') : hms(R.dur - R.t);
-}
-function gapS(a, b){ const d = dist(a) - dist(b); return d >= 1 ? giri(Math.floor(d)) : nf(d * lapEst(b), 1) + ' s'; }
-// classifica di classe nella dashboard del pilota: i primi tre e le auto intorno
-function updPStand(){
-  const me = R.you, list = order().filter(c => c.cls === me.cls), ul = $('#pStand'); if (!ul) return;
-  const h = ul.clientHeight || 300, rows = clamp(Math.floor((h + 3) / 35), 4, 14);
-  $('#pStT').textContent = 'Classifica · ' + CLS[me.cls].n;
-  ul.innerHTML = standRows(list, me, rows);
-}
-// andamento del delta lungo il giro in corso: sopra lo zero si perde, sotto si guadagna
-const DT = {lap: -1, rid: -1, v: new Float32Array(160)};
-function drawDTr(c, delta){
-  const box = $('#dTr'); if (!box) return;
-  // il delta si ricava dai profili del giro: tutta la parte già fatta, anche aprendo la pagina a metà giro
-  const n = DT.v.length, N = R.T.N, k = Math.min(n - 1, Math.floor(c.fi / N * n)), p = c.lp || c.prof, d = c.db[c.drv];
-  DT.v.fill(NaN);
-  if (delta != null && d && d.lp) for (let q = 0; q <= k; q++){ const fi = Math.min(c.fi, q / (n - 1) * N); DT.v[q] = tAtF(p, fi) * c.pace - tAtF(d.lp, fi) * d.pace; }
-  const W = box.clientWidth, H = box.clientHeight, svg = box.firstElementChild; if (!W || !H) return;
-  let mx = .3; for (const v of DT.v) if (v === v) mx = Math.max(mx, Math.abs(v));
-  const X = q => (q / (n - 1) * W).toFixed(1), Y = v => (H / 2 + v / mx * (H / 2 - 4)).toFixed(1);
-  let pa = '', pl = '', st = -1;
-  for (let q = 0; q < n; q++){ const v = DT.v[q]; if (v !== v) continue; if (st < 0){ st = q; pa = 'M' + X(q) + ' ' + Y(0); pl = 'M' + X(q) + ' ' + Y(v); } else pl += 'L' + X(q) + ' ' + Y(v); pa += 'L' + X(q) + ' ' + Y(v); }
-  let last = -1; for (let q = n - 1; q >= 0; q--) if (DT.v[q] === DT.v[q]){ last = q; break; }
-  if (last >= 0) pa += 'L' + X(last) + ' ' + Y(0) + 'Z';
-  const cx = X(k);
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  svg.innerHTML = '<defs><clipPath id="dtU"><rect x="0" y="0" width="' + W + '" height="' + (H / 2) + '"/></clipPath><clipPath id="dtD"><rect x="0" y="' + (H / 2) + '" width="' + W + '" height="' + (H / 2) + '"/></clipPath></defs>' +
-    '<line x1="0" x2="' + W + '" y1="' + (H / 2) + '" y2="' + (H / 2) + '" stroke="#3A3C42"/>' + (pa ? '<path d="' + pa + '" fill="#FF453A" fill-opacity=".28" clip-path="url(#dtD)"/><path d="' + pa + '" fill="#30D158" fill-opacity=".28" clip-path="url(#dtU)"/><path d="' + pl + '" fill="none" stroke="#fff" stroke-width="2"/>' : '') +
-    '<line x1="' + cx + '" x2="' + cx + '" y1="0" y2="' + H + '" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/><text x="4" y="14" font-size="12" fill="#9AA1AB">−' + nf(mx, 1) + ' s</text><text x="4" y="' + (H - 4) + '" font-size="12" fill="#9AA1AB">+' + nf(mx, 1) + ' s</text>';
-}
-function updPilota(){
-  const c = R.you, T = R.T, C = CLS[c.cls], p = c.lp || c.prof, inPit = c.pit > 0 || c.fin;
-  const i = Math.min(T.N - 1, Math.floor(c.fi)), f = c.fi - i, ord = order(), oc = ord.filter(x => x.cls === c.cls), pos = oc.indexOf(c);
-  const el = R.t - c.lapStart, d = c.db[c.drv];
-  LV.cName.textContent = 'Delta sul migliore di ' + c.drv;
-  let delta = null;
-  if (d && d.lp && !inPit && !c.outLap) delta = tAtF(p, c.fi) * c.pace - tAtF(d.lp, c.fi) * d.pace;
-  drawDTr(c, delta);
-  if (delta == null){
-    LV.dVal.textContent = '–'; LV.dVal.className = 'big dl'; LV.dBar.style.cssText = 'left:50%;width:0';
-    LV.dState.className = 'dst'; LV.dState.textContent = c.fin ? 'Arrivato' : inPit ? 'Ai box' : c.outLap ? 'Giro di uscita dai box' : 'Ancora nessun giro di riferimento';
-  } else {
-    const dt = sg(delta, 2); LV.dVal.textContent = dt; LV.dVal.className = 'big dl ' + (delta < 0 ? 'f' : 's') + (dt.length > 5 ? ' l6' : '');
-    const w = clamp(Math.abs(delta), 0, 1) * 50;
-    LV.dBar.style.cssText = delta < 0 ? 'left:' + (50 - w) + '%;width:' + w + '%;background:#30D158' : 'left:50%;width:' + w + '%;background:#FF453A';
-    LV.dState.className = 'dst ' + (delta < 0 ? 'f' : 's'); LV.dState.textContent = delta < 0 ? 'Più veloce' : 'Più lento';
-  }
-  LV.tCur.textContent = c.fin ? 'Arrivato' : c.pit > 0 ? 'Box ' + nf(c.pit, 0) + ' s' : lt(el);
-  LV.tLast.textContent = lt(c.last); LV.tBest.textContent = d ? lt(d.t) : '–';
-  let sh = '';
-  for (let k = 0; k < 3; k++){
-    let t = 0, old = false;
-    if (!inPit && k < 2 && c.sec > k) t = k === 0 ? c.sp[0] : c.sp[1] - c.sp[0];
-    if (!t){ t = c.lastS ? c.lastS[k] : 0; old = true; }
-    sh += '<div class="sec ' + (t ? scol(c, k, t) : '') + (old ? ' old' : '') + '"><span>Settore ' + (k + 1) + '</span><b class="big">' + (t ? lt(t) : '–') + '</b></div>';
-  }
-  LV.secs.innerHTML = sh;
-  // posizione e distacchi nella classe
-  LV.pPos.textContent = 'P' + (pos + 1);
-  LV.pCls.textContent = C.n + ' · P' + (ord.indexOf(c) + 1) + ' assoluta';
-  const ah = oc[pos - 1], bh = oc[pos + 1];
-  LV.pAh.textContent = ah ? gapS(ah, c) : '–';
-  LV.pAhN.textContent = ah ? '#' + ah.num + ' ' + ah.drv + (ah.pit > 0 ? ' · ai box' : '') : 'Sei in testa alla classe';
-  LV.pBh.textContent = bh ? gapS(c, bh) : '–';
-  LV.pBhN.textContent = bh ? '#' + bh.num + ' ' + bh.drv + (bh.pit > 0 ? ' · ai box' : '') : 'Nessuno dietro';
-  // energia
-  const need = needOf(c), lapsE = c.e / need, lapsRace = Math.max(0, (R.dur - R.t) / lapEst(c)), k = boxIn(c);
-  LV.eLbl.textContent = C.ve ? 'Energia virtuale' : 'Carburante';
-  LV.eBig.textContent = Math.round(c.e * 100) + '%';
-  LV.eLaps.textContent = nf(lapsE, 1) + ' giri';
-  LV.eBar.style.width = (c.e * 100).toFixed(1) + '%'; LV.eBar.style.background = c.e > .3 ? '#fff' : c.e > .12 ? '#FFD60A' : '#FF453A';
-  const h5 = c.hist.filter(x => !x.out).slice(-5), avgU = h5.length ? h5.reduce((a, x) => a + (C.ve ? x.used * 100 : x.fu), 0) / h5.length : (C.ve ? need * 100 : C.fuelL * T.L / 7004);
-  LV.eCons.textContent = nf(avgU, 2) + (C.ve ? '%' : ' L');
-  LV.eStops.textContent = c.fin ? '0' : String(Math.max(0, Math.ceil((lapsRace - lapsE) / Math.floor(1 / need) - .02)));
-  LV.eBox2.textContent = c.fin ? 'Gara finita' : lapsRace <= k + .3 ? 'Arrivi alla fine senza fermarti' : k <= 1 ? 'Box a fine di questo giro' : 'Box a fine giro ' + (c.lap + k) + ', tra ' + k + ' giri';
-  // guida
-  const v = inPit ? 0 : p.v[i] * 3.6 / c.pace;
-  LV.gS.textContent = Math.round(v); LV.gG.textContent = inPit ? 'N' : p.gear[i];
-  LV.pT.style.width = (inPit ? 0 : p.thr[i] * 100) + '%'; LV.pB.style.width = (inPit ? 0 : p.brk[i] * 100) + '%';
-  const rpm = inPit ? 2600 : p.rpm[i] + (f - .5) * 60;
-  LV.rB.style.clipPath = 'inset(0 ' + (100 - clamp((rpm - 2500) / (C.rpm[1] - 2500), 0, 1) * 100).toFixed(1) + '% 0 0)';
-  LV.rV.textContent = nf(Math.round(rpm / 10) * 10) + ' giri/min';
-  // gomme
-  const tt = c.tt || [80, 80, 80, 80], aw = (c.wear[0] + c.wear[1] + c.wear[2] + c.wear[3]) / 4;
-  LV.tyQ.innerHTML = [0, 1, 2, 3].map(q => '<div class="tq"><span class="lb2">' + TYN[q] + ' <span class="tw' + (c.dm.flat[q] ? ' red">forata' : '">' + Math.round(c.wear[q] * 100) + '%') + '</span></span><b class="big" style="color:' + tcol(tt[q]) + '">' + Math.round(tt[q]) + '°</b></div>').join('');
-  LV.tyD.textContent = (c.tyreAge ? 'Gomme da ' + giri(c.tyreAge) : 'Gomme nuove') + ' · gomma rimasta ' + Math.round(aw * 100) + '%';
-}
 function buildChips(){
   const cl = [...new Set(R.cars.map(c => c.cls))];
   if (prefs.cls !== 'all' && !cl.includes(prefs.cls)) prefs.cls = 'all';
   LV.sChips.innerHTML = [['all', 'Tutte', '']].concat(cl.map(k => [k, CLS[k].n, CLS[k].col])).map(a => '<button type="button" class="chip" data-c="' + a[0] + '" aria-pressed="' + (prefs.cls === a[0]) + '">' + (a[2] ? '<i style="background:' + a[2] + '"></i>' : '') + a[1] + '</button>').join('');
-  LV.mLeg.innerHTML = cl.map(k => '<span><i style="background:' + CLS[k].col + '"></i>' + CLS[k].n + '</span>').join('') + '<span><i style="background:#fff"></i>Tu</span>';
-}
-function updStand(){
-  const ord = order(), list = prefs.cls === 'all' ? ord : ord.filter(c => c.cls === prefs.cls);
-  LV.sInfo.textContent = list.length + ' auto · giro ' + (ord[0].lap + (ord[0].fin ? 0 : 1)) + ' del leader';
-  LV.sBody.innerHTML = list.map((c, k) => {
-    const C = CLS[c.cls], st = c.fin ? 'Arrivato' : c.pit > 0 ? 'Ai box' : '';
-    const gap = k === 0 ? (c.fin ? 'Vince' : 'In testa') : gapStr(list[0], c), iv = k === 0 ? '' : gapStr(list[k - 1], c);
-    return '<tr class="' + (c.you ? 'you' : c.team ? 'tmc' : '') + '"><td class="m">' + (k + 1) + '</td><td class="ca"><div class="cn"><span class="cdot" style="background:' + C.col + '"></span><b>#' + c.num + '</b> ' + esc(c.drv) + (c.you ? ' (tu)' : '') + '</div><small>' + esc(c.model) + '</small></td><td class="m r">' + (st ? '<span class="pitb">' + st + '</span>' : gap) + '</td><td class="m r hq">' + iv + '</td><td class="m r hq">' + lt(c.last) + '</td><td class="m r hq2">' + c.stops + '</td></tr>';
-  }).join('');
-}
-function updMapSide(){
-  const c = R.you, T = R.T, N = T.N, ord = order(), fl = flagOf();
-  LV.mFlag.textContent = fl === 'chk' ? 'Scacchi' : fl === 'yel' ? 'Gialla' : 'Verde';
-  LV.mFlag.style.color = fl === 'yel' ? '#FFD60A' : fl === 'grn' ? '#30D158' : '#fff';
-  LV.mFlagT.textContent = (fl === 'yel' ? 'Settore ' + (R.flag.s + 1) + ': rallenta, niente sorpassi' : fl === 'chk' ? 'Gara finita' : 'Pista libera in tutti i settori') + ' · asciutto, aria ' + Math.round(R.air) + ' °C, asfalto ' + Math.round(R.trkT) + ' °C';
-  const cpos = x => ord.filter(q => q.cls === x.cls).indexOf(x) + 1;
-  const me = '<li class="me"><b>#' + c.num + ' ' + esc(c.drv) + ' (tu)</b><small>' + CLS[c.cls].n + ' · P' + cpos(c) + ' di classe</small><span class="g">' + (c.fin ? '–' : c.pit > 0 ? 'box' : '0') + '</span></li>';
-  if (c.pit > 0 || c.fin){ LV.mNear.innerHTML = me; return; }
-  const v = T.L / lapEst(c);
-  const on = R.cars.filter(o => o !== c && o.pit <= 0 && !o.fin).map(o => { let d = ((o.fi - c.fi + N) % N) * T.ds; if (d > T.L / 2) d -= T.L; return {o, d}; });
-  const ah = on.filter(x => x.d > 0).sort((a, b) => a.d - b.d).slice(0, 2).reverse(), bh = on.filter(x => x.d <= 0).sort((a, b) => b.d - a.d).slice(0, 2);
-  const row = x => { const o = x.o, C = CLS[o.cls]; return '<li><b><span class="cdot" style="background:' + C.col + '"></span>#' + o.num + ' ' + esc(o.drv) + '</b><small>' + C.n + ' · P' + cpos(o) + ' di classe' + (o.team ? ' · squadra' : '') + '</small><span class="g">' + (x.d > 0 ? '+' : '−') + nf(Math.abs(x.d) / v, 1) + ' s</span></li>'; };
-  LV.mNear.innerHTML = ah.map(row).join('') + me + bh.map(row).join('');
-}
-function updTele(){
-  const c = R.you, T = R.T, p = c.lp || c.prof, inP = c.pit > 0 || c.fin, i = Math.min(T.N - 1, Math.floor(c.fi));
-  const th = inP ? 0 : p.thr[i], br = inP ? 0 : p.brk[i], st = inP ? 0 : clamp(Math.atan(3 * T.kap[i]) * 5, -1, 1), v = inP ? 0 : p.v[i] * 3.6 / c.pace;
-  LV.iT.style.width = (th * 100).toFixed(0) + '%'; LV.iTv.textContent = Math.round(th * 100) + '%';
-  LV.iB.style.width = (br * 100).toFixed(0) + '%'; LV.iBv.textContent = Math.round(br * 100) + '%';
-  const w = Math.abs(st) * 50;
-  LV.iS.style.cssText = st > 0 ? 'left:' + (50 - w).toFixed(1) + '%;width:' + w.toFixed(1) + '%' : 'left:50%;width:' + w.toFixed(1) + '%';
-  LV.iSv.textContent = Math.abs(st) < .02 ? '0°' : Math.round(Math.abs(st) * 270) + '° ' + (st > 0 ? 'sx' : 'dx');
-  LV.iV.textContent = Math.round(v); LV.iG.textContent = inP ? 'N' : p.gear[i];
-  const g = c.g || {lat: 0, lon: 0}, gm = c.gm || {lat: 0, brk: 0};
-  LV.gTxt.innerHTML = '<div><span class="k">In curva</span><b>' + nf(Math.abs(g.lat), 1) + ' g</b></div><div><span class="k">' + (g.lon < 0 ? 'In frenata' : 'In accelerazione') + '</span><b>' + nf(Math.abs(g.lon), 1) + ' g</b></div><div><span class="k">Max in curva nel giro</span><b>' + nf(gm.lat, 1) + ' g</b></div><div><span class="k">Max in frenata nel giro</span><b>' + nf(gm.brk, 1) + ' g</b></div>';
-}
-function renderRadio(){
-  LV.rL.innerHTML = R.msgs.slice(-14).reverse().map(m => '<li class="' + m.k + '"><span class="m">' + hms(m.t) + '</span><p>' + esc(m.tx) + '</p></li>').join('') || '<li class="info"><span class="m">–</span><p>Nessun messaggio.</p></li>';
-}
-function renderLaps(){
-  const c = R.you, C = CLS[c.cls], h = c.hist.slice(-40).reverse();
-  LV.lpTitle.textContent = 'Giri della #' + c.num + ' ' + c.model;
-  LV.lTE.textContent = C.ve ? 'Energia' : 'Benzina';
-  const sb = [0, 1, 2].map(k => Math.min(...c.hist.filter(x => x.clean).map(x => x.s[k]).concat([1e9])));
-  LV.lBody.innerHTML = h.map(x => {
-    const nt = [x.out ? 'Uscita box' : '', x.box ? 'Entra ai box' : '', x.pb ? 'Migliore' : ''].filter(Boolean).join(', ');
-    return '<tr><td class="m">' + x.n + '</td><td class="hm" style="white-space:nowrap">' + esc(x.drv) + '</td><td class="m r' + (x.t === c.best ? ' pur' : '') + '">' + lt(x.t) + '</td><td class="m r">' + (x.clean && c.best ? sg(x.t - c.best) : '–') + '</td>' + x.s.map((s, k) => '<td class="m r hm' + (x.clean && s <= sb[k] + 5e-4 ? ' grn' : '') + '">' + lt(s) + '</td>').join('') + '<td class="m r">' + (C.ve ? nf(x.used * 100, 2) + '%' : nf(x.fu, 2) + ' L') + '</td><td>' + nt + '</td></tr>';
-  }).join('') || '<tr><td colspan="9">Ancora nessun giro.</td></tr>';
-  const cl = c.hist.filter(x => x.clean).slice(-5), mu = cl.length ? cl.reduce((a, x) => a + x.t, 0) / cl.length : 0;
-  const sd = cl.length > 1 ? Math.sqrt(cl.reduce((a, x) => a + (x.t - mu) * (x.t - mu), 0) / cl.length) : 0;
-  LV.lpSum.textContent = giri(c.lap) + ' completati · ' + c.stops + (c.stops === 1 ? ' sosta' : ' soste');
-  LV.lpK.innerHTML = [['Migliore', lt(c.best), ' pur'], ['Ultimo', lt(c.last), ''], ['Media ultimi ' + (cl.length || 5) + ' puliti', mu ? lt(mu) : '–', ''], ['Costanza', cl.length > 1 ? '± ' + nf(sd, 2) + ' s' : '–', '']].map(r => '<article class="tl"><span class="lb">' + r[0] + '</span><b class="big' + r[2] + '">' + r[1] + '</b></article>').join('');
+  LV.mLeg.innerHTML = cl.map(k => '<span><i style="background:' + CLS[k].col + '"></i>' + CLS[k].n + '</span>').join('') + '<span><i style="background:#fff"></i>' + esc(R.you.drv) + '</span>';
 }
 function setHead(){
   LV.mapInfo.textContent = R.M.n + ' · ' + nf(R.T.L / 1000, 2) + ' km · ' + R.cars.length + ' auto';
@@ -666,20 +181,6 @@ function drawMap(){
   MP.sec = $$('.ms', svg);
   moveMap();
 }
-function moveMap(){
-  const T = R.T, s = MP.s;
-  for (const c of R.cars){
-    const g = MP.el[c.k]; if (!g) continue;
-    const inP = c.pit > 0 || c.fin;
-    let x, y;
-    if (inP){ const i = (T.N - 8 - c.k * 2) % T.N; x = T.x[i] * s + MP.ox + T.nx[i] * T.side * 14; y = T.z[i] * s + MP.oy + T.nz[i] * T.side * 14; }
-    else { const i = Math.floor(c.fi) % T.N, j = (i + 1) % T.N, f = c.fi - Math.floor(c.fi); x = (T.x[i] + (T.x[j] - T.x[i]) * f) * s + MP.ox; y = (T.z[i] + (T.z[j] - T.z[i]) * f) * s + MP.oy; }
-    g.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')');
-    g.classList.toggle('pit', inP);
-  }
-  if (MP.sec) MP.sec.forEach((p, k) => p.classList.toggle('y', !!(R.flag && R.flag.s === k)));
-}
-
 // ---------- 3D ----------
 let G3 = null, G3err = '', threeP = null;
 const SHARED = new Set(), CGEO = {};
@@ -750,11 +251,11 @@ function init3D(){
     try { sc.environment = makeEnv(rd); } catch (e) {}
     let ctl = null;
     if (THREE.OrbitControls){ ctl = new THREE.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.dampingFactor = .08; ctl.maxPolarAngle = Math.PI * .485; ctl.minDistance = 6; ctl.maxDistance = 12000; ctl.screenSpacePanning = false; ctl.enabled = false; }
-    G3 = {rd, sc, cam, sun, sky, ctl, small, grp: null, look: new THREE.Vector3(), hd: 0, focus: R.you.k, mode: prefs.cam, snap: true, tv: [], tvi: -1, line: null, cmp: {on: pendingCmp, t: 0, play: true, sp: 1, ha: {hi: 0}, hb: {hi: 0}, gh: [], ln: []}, vA: new THREE.Vector3(), vB: new THREE.Vector3(), lastT: new THREE.Vector3(), rid: 0};
+    G3 = {rd, sc, cam, sun, sky, ctl, small, grp: null, look: new THREE.Vector3(), hd: 0, focus: R ? R.you.k : 0, mode: prefs.cam, snap: true, tv: [], tvi: -1, line: null, cmp: {on: pendingCmp, t: 0, play: true, sp: 1, ha: {hi: 0}, hb: {hi: 0}, gh: [], ln: []}, vA: new THREE.Vector3(), vB: new THREE.Vector3(), lastT: new THREE.Vector3(), rid: 0};
     const rs = () => { const p = cv.parentElement, w = p ? p.clientWidth : 0, h = p ? p.clientHeight : 0; if (!w || !h) return; rd.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     G3.rs = rs; const ro3 = new ResizeObserver(rs); ro3.observe(st); if ($('#stage2')) ro3.observe($('#stage2')); rs();
     st.addEventListener('pointerdown', e => { if (e.target.closest('.hud')) return; if (G3 && G3.ctl && (G3.mode === 'segui' || G3.mode === 'alto' || G3.mode === 'tv' || G3.mode === 'vicino')) setCam('libera'); }, true);
-    build3D();
+    if (R) build3D();
     l3set('');
   } catch (e) {
     G3 = null; G3err = 'Questo dispositivo non riesce ad aprire la vista 3D (WebGL non disponibile).'; l3set(G3err);
@@ -972,7 +473,6 @@ function carObj(cls, liv, num, name, hi, tm){
   g.userData.lab.visible = prefs.names; g.userData.pin.visible = false;
   return g;
 }
-function relabel(c){ const sp = c.m3 && c.m3.userData.lab; if (!sp) return; sp.material.map.dispose(); sp.material.map = labTex(String(c.num), c.drv, CLS[c.cls].col, c.you); sp.material.needsUpdate = true; c.relabel = false; }
 // riflessi: un piccolo cielo con il sole, filtrato una volta sola
 function makeEnv(rd){
   const sc = new THREE.Scene(), g = new THREE.SphereGeometry(50, 32, 16), p = g.attributes.position, cols = [], top = new THREE.Color(0x3f78c0), hor = new THREE.Color(0xdde7f1), gnd = new THREE.Color(0x46523a), c = new THREE.Color();
@@ -1001,7 +501,6 @@ const WH = {rd: null, sc: null, cam: null, pivot: null, grp: null, ledCtx: null,
 const W_GLTF = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js', W_MOPT = 'https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_decoder.js';
 const jsP = {};
 function loadJs(u){ return jsP[u] || (jsP[u] = new Promise((res, rej) => { const s = D.createElement('script'); s.src = u; s.onload = () => res(); s.onerror = () => { delete jsP[u]; rej(new Error(u)); }; D.head.appendChild(s); })); }
-function vCar(){ let c = R.cars[VW.k]; if (!c || !c.team) c = R.you; VW.k = c.k; return c; }
 // il display è una tela normale: va sul volante 3D e, grande, nel riquadro accanto (funziona anche senza 3D)
 function vCanvas(){
   if (VW.ctx) return VW.ctx;
@@ -1095,95 +594,6 @@ function useProc(){
   wg.scale.setScalar(1 / .4);
   WH.pivot.add(wg); WH.grp = wg; WH.model = false; WH.R = .55; WH.ready = true; wMsg('');
 }
-// display del volante: quello che il pilota legge durante il giro (800 x 512)
-function vDraw(c){
-  const x = vCanvas();
-  const W = 800, H = 512, T = R.T, C = CLS[c.cls], p = c.lp || c.prof, inP = c.pit > 0 || c.fin, i = Math.min(T.N - 1, Math.floor(c.fi)), e = c.el;
-  const F = (w, s) => { x.font = w + ' ' + s + 'px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; };
-  const box = (bx, by, bw, bh, lab, val, col, bg, vs) => {
-    x.fillStyle = bg || '#10141a'; x.fillRect(bx, by, bw, bh); if (!bg){ x.strokeStyle = '#2b333e'; x.lineWidth = 2; x.strokeRect(bx + 1, by + 1, bw - 2, bh - 2); }
-    F(600, 25); x.fillStyle = bg ? 'rgba(0,0,0,.72)' : '#9aa7b6'; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText(lab, bx + 9, by + 6, bw - 16);
-    F(700, vs || Math.min(50, bh - 30)); x.fillStyle = col || '#fff'; x.textAlign = 'right'; x.textBaseline = 'alphabetic'; x.fillText(val, bx + bw - 9, by + bh - 10, bw - 14);
-  };
-  x.fillStyle = '#04060a'; x.fillRect(0, 0, W, H);
-  [['TC', e.tc], ['TAGLIO', e.cut], ['ABS', e.absMax ? e.abs : '–'], ['MAPPA', e.map], ['FRENI', nf(e.bias * 100, 1)], ['MIG', e.migMax ? e.mig : '–']].forEach((q, k) => box(6 + k * 132, 6, 126, 80, q[0], String(q[1]), '#fff', null, 48));
-  const tt = c.tt || [80, 80, 80, 80];
-  ['AS', 'AD', 'PS', 'PD'].forEach((n, k) => { const bx = 6 + (k % 2) * 130, by = 94 + Math.floor(k / 2) * 106; box(bx, by, 124, 100, n + ' ' + Math.round(150 + .25 * tt[k]), Math.round(tt[k]) + '°', tcol(tt[k]), null, 52); });
-  const need = needOf(c), lapsE = c.e / need;
-  box(6, 306, 254, 98, C.ve ? 'ENERGIA' : 'BENZINA', Math.round(c.e * 100) + '%  ' + nf(lapsE, 1) + ' g', c.e > .3 ? '#fff' : c.e > .12 ? '#FFD60A' : '#FF453A', null, 48);
-  x.fillStyle = inP ? '#0A84FF' : '#f4f6f8'; x.fillRect(268, 94, 264, 216);
-  F(700, 220); x.fillStyle = inP ? '#fff' : '#000'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText(inP ? 'N' : String(p.gear[i]), 400, 280);
-  box(268, 316, 264, 88, 'KM/H', String(inP ? 0 : Math.round(p.v[i] * 3.6 / c.pace)), '#fff', null, 58);
-  const d = c.db[c.drv]; let dl = null; if (d && d.lp && !inP && !c.outLap) dl = tAtF(p, c.fi) * c.pace - tAtF(d.lp, c.fi) * d.pace;
-  box(540, 94, 254, 112, 'DELTA', dl == null ? '–' : sg(dl, 2), dl == null ? '#fff' : dl < 0 ? '#30D158' : '#FF453A', null, 66);
-  box(540, 212, 254, 94, 'ULTIMO', lt(c.last), '#fff', null, 46);
-  box(540, 312, 254, 92, 'MIGLIORE', d ? lt(d.t) : '–', '#BF5AF2', null, 46);
-  const oc = order().filter(o => o.cls === c.cls), pos = oc.indexOf(c);
-  box(6, 412, 300, 94, 'GIRO ' + (c.lap + 1), c.fin ? 'FINE' : lt(R.t - c.lapStart), '#fff', null, 56);
-  box(312, 412, 170, 94, 'POS', 'P' + (pos + 1), '#fff', null, 56);
-  const k = boxIn(c), lapsRace = Math.max(0, (R.dur - R.t) / lapEst(c)), ah = oc[pos - 1];
-  let gap = 'IN TESTA'; if (ah){ const dd = dist(ah) - dist(c); gap = dd >= 1 ? '+' + Math.floor(dd) + (Math.floor(dd) === 1 ? ' GIRO' : ' GIRI') : '+' + nf(dd * lapEst(c), 1) + ' s'; }
-  let msg = ['DAVANTI', gap, '#fff', null];
-  const er = errAt(p, i);
-  if (c.pit > 0) msg = ['BOX', 'LIMITATORE', '#fff', '#0A84FF'];
-  else if (c.fin) msg = ['GARA', 'FINITA', '#000', '#f4f6f8'];
-  else if (R.flag && R.t < R.dur) msg = ['BANDIERA', 'GIALLA S' + (R.flag.s + 1), '#000', '#FFD60A'];
-  else if (er) msg = [ERRT[er.k].s, ERRT[er.k].b, '#fff', '#FF9F0A'];
-  else if (lapsRace > k + .3 && k <= 1) msg = [C.ve ? 'ENERGIA' : 'BENZINA', 'BOX ADESSO', '#fff', '#FF453A'];
-  box(488, 412, 306, 94, msg[0], msg[1], msg[2], msg[3], 50);
-  if (VW.tex) VW.tex.needsUpdate = true;
-}
-// luci di cambiata: 10 luci, verdi, rosse e blu; tutte blu che lampeggiano al limitatore
-function wLeds(c, now){
-  const T = R.T, C = CLS[c.cls], p = c.lp || c.prof, inP = c.pit > 0 || c.fin, i = Math.min(T.N - 1, Math.floor(c.fi));
-  const rpm = inP ? 2600 : p.rpm[i], f = clamp((rpm - C.rpm[1] * .55) / (C.rpm[1] * .45), 0, 1), on = Math.round(f * 10), blink = f > .97 ? (Math.floor(now / 70) % 2 ? 2 : 1) : 0;
-  const col = k => blink === 1 ? '#0A84FF' : blink === 2 ? '#15171b' : k < on ? (k < 3 ? '#30D158' : k < 7 ? '#FF453A' : '#0A84FF') : '#1d1f23';
-  const key = on + '|' + blink; if (key === WH.ledKey) return; WH.ledKey = key;
-  if (WH.ledCtx){ const x = WH.ledCtx; x.fillStyle = '#08090b'; x.fillRect(0, 0, 512, 64); for (let k = 0; k < 10; k++){ x.beginPath(); x.arc(28 + k * 50.6, 32, 19, 0, Math.PI * 2); x.fillStyle = col(k); x.fill(); } WH.ledTex.needsUpdate = true; }
-  WH.leds.forEach((m, k) => m.material.color.set(col(k)).convertSRGBToLinear());
-}
-function frameWheel(dt, now){
-  if (!WH.ready || !WH.grp) return;
-  const c = vCar(), T = R.T, inP = c.pit > 0 || c.fin, i = Math.min(T.N - 1, Math.floor(c.fi));
-  const st = inP ? 0 : clamp(Math.atan(3 * T.kap[i]) * 5, -1, 1);
-  const kk = 1 - Math.exp(-dt * 10), kv = 1 - Math.exp(-dt * 7);
-  WH.ang += (st * 4.712 - WH.ang) * kk; WH.yaw += (WH.yawT - WH.yaw) * kv; WH.pitch += (WH.pitchT - WH.pitch) * kv;
-  WH.grp.rotation.set(0, 0, WH.ang);
-  // telecamera: il volante, anche girato, resta tutto nel riquadro
-  const cam = WH.cam, a = cam.aspect || 1, hv = Math.tan(cam.fov * Math.PI / 360), dd = Math.max(WH.R / (hv * .96), .5 / (hv * a * .9)), pt = .1 + WH.pitch;
-  cam.position.set(Math.sin(WH.yaw) * Math.cos(pt) * dd, Math.sin(pt) * dd, Math.cos(WH.yaw) * Math.cos(pt) * dd); cam.lookAt(0, 0, 0);
-  wLeds(c, now);
-  WH.rd.render(WH.sc, cam);
-}
-// pedali e sterzo sopra il volante
-function updVInputs(){
-  const c = vCar(), T = R.T, p = c.lp || c.prof, inP = c.pit > 0 || c.fin, i = Math.min(T.N - 1, Math.floor(c.fi));
-  const th = inP ? 0 : p.thr[i], br = inP ? 0 : p.brk[i], st = inP ? 0 : clamp(Math.atan(3 * T.kap[i]) * 5, -1, 1);
-  $('#vpT').style.height = (th * 100).toFixed(1) + '%'; $('#vpTv').textContent = Math.round(th * 100) + '%';
-  $('#vpB').style.height = (br * 100).toFixed(1) + '%'; $('#vpBv').textContent = Math.round(br * 100) + '%';
-  const w = Math.abs(st) * 50; $('#vSt').style.cssText = st > 0 ? 'left:' + (50 - w).toFixed(1) + '%;width:' + w.toFixed(1) + '%' : 'left:50%;width:' + w.toFixed(1) + '%';
-  $('#vStv').textContent = Math.abs(st) < .02 ? '0°' : Math.round(Math.abs(st) * 270) + '° ' + (st > 0 ? 'sx' : 'dx');
-  const er = inP ? null : errAt(p, i), eb = $('#vErr');
-  if (er){ eb.hidden = false; eb.textContent = ERRT[er.k].n; eb.style.background = ERRT[er.k].c; } else eb.hidden = true;
-}
-function updVHud(){
-  const c = vCar(), C = CLS[c.cls], oc = order().filter(o => o.cls === c.cls), p = c.lp || c.prof, i = Math.floor(c.fi) % R.T.N, inP = c.pit > 0 || c.fin;
-  $('#h4Car').innerHTML = '<b>#' + c.num + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (inP ? (c.fin ? 'Arrivato' : 'Ai box') : Math.round(p.v[i] * 3.6 / c.pace) + ' km/h · marcia ' + p.gear[i]) + '</span>';
-}
-function drawVSel(){
-  const c = vCar();
-  $('#vSel').innerHTML = R.cars.filter(x => x.team).map(x => '<button type="button" class="chip" data-vk="' + x.k + '" aria-pressed="' + (x.k === c.k) + '"><i style="background:' + CLS[x.cls].col + '"></i>#' + x.num + ' ' + esc(x.drv) + '</button>').join('');
-}
-// classifica compatta: di classe o assoluta, con l'auto scelta evidenziata
-function standRows(list, me, max){
-  let rows = list.map((c, k) => ({c, k}));
-  if (max && rows.length > max){ const mi = list.indexOf(me), a = clamp(mi - Math.floor(max / 2), 0, rows.length - max); rows = rows.filter(r => r.k < 3 || (r.k >= a + 3 && r.k < a + max)); }
-  let prev = -1;
-  return rows.map(({c, k}) => {
-    const C = CLS[c.cls], gap = k === 0 ? (c.fin ? 'Vince' : 'In testa') : gapStr(list[k - 1], c), sep = prev >= 0 && k > prev + 1 ? ' sep' : ''; prev = k;
-    return '<li class="' + (c === me ? 'me' : c.team ? 'tm' : '') + sep + '"><span class="m">' + (k + 1) + '</span><span class="nm"><i style="background:' + C.col + '"></i><b>#' + c.num + '</b> ' + esc(c.drv) + '</span><span class="m g">' + (c.pit > 0 ? 'box' : c.fin ? 'fine' : gap) + '</span><span class="m l">' + lt(c.last) + '</span></li>';
-  }).join('');
-}
 function drawVStand(){
   const me = vCar(), ord = order(), list = VW.scl === 'cls' ? ord.filter(c => c.cls === me.cls) : ord;
   const ul = $('#vStand'); ul.innerHTML = standRows(list, me, 0);
@@ -1192,57 +602,6 @@ function drawVStand(){
 }
 
 // ---------- micro errori: dove si esagera con freno, gas e sterzo ----------
-const ERRT = {
-  lock: {n: 'Bloccaggio', s: 'FRENO', b: 'BLOCCAGGIO', c: '#FF453A', w: 'Troppo freno all\'attacco della frenata: le ruote davanti si bloccano.', fix: 'Premi forte ma rilascia un poco appena senti il bloccaggio.'},
-  late: {n: 'Frenata lunga', s: 'FRENO', b: 'TROPPO TARDI', c: '#FF9F0A', w: 'Frenata in ritardo: l\'auto allarga e manca l\'apice.', fix: 'Anticipa la frenata di qualche metro: esci più forte.'},
-  spin: {n: 'Pattinamento', s: 'GAS', b: 'PATTINA', c: '#FFD60A', w: 'Gas troppo presto e troppo deciso in uscita: le ruote dietro pattinano e il controllo trazione taglia.', fix: 'Apri il gas più dolce finché lo sterzo non torna dritto.'},
-  lift: {n: 'Gas alzato', s: 'GAS', b: 'ALZATO', c: '#64D2FF', w: 'Piede alzato a metà curva: l\'auto si scompone e perde velocità.', fix: 'Tieni un filo di gas costante fino all\'apice.'},
-  steer: {n: 'Troppo sterzo', s: 'STERZO', b: 'SOTTOSTERZO', c: '#BF5AF2', w: 'Troppo angolo di sterzo: le gomme davanti scivolano.', fix: 'Entra un poco più piano e gira meno il volante.'}
-};
-const ERRK = ['lock', 'late', 'spin', 'lift', 'steer'], ERRW = [.28, .17, .28, .13, .14];
-function errAt(p, i){ if (!p || !p.err) return null; for (const e of p.err) if (e.a <= e.b ? i >= e.a && i <= e.b : i >= e.a || i <= e.b) return e; return null; }
-// errori di un giro: velocità persa intorno alla curva e pedali che lo mostrano (stessa sequenza casuale, quindi lo stesso giro li ha sempre)
-function addErrs(T, base, v, seed, sig){
-  const N = T.N, re = rng((seed ^ 0x5bd1e995) >>> 0), seg = base.seg, out = [];
-  const W = (ctr, w, amt) => { let dt = 0; for (let d = -3 * w; d <= 3 * w; d++){ const i = ((ctr + d) % N + N) % N, o = v[i]; v[i] = Math.max(8, o * (1 + amt * Math.exp(-(d * d) / (w * w)))); dt += seg[i] * (1 / v[i] - 1 / o); } return dt; };
-  const brakes = ap => { let m = 0; for (let d = -40; d <= 0; d++) m = Math.max(m, base.brk[((ap + d) % N + N) % N]); return m > .3; };
-  T.corners.forEach((c, ci) => {
-    if (c.r > 900 || re() > sig * 9) return;
-    let u = re(), k = 0; while (k < ERRK.length - 1 && u > ERRW[k]){ u -= ERRW[k]; k++; }
-    let ty = ERRK[k]; const ap = c.apex, m = .7 + re() * .6;
-    if ((ty === 'lock' || ty === 'late') && !brakes(ap)) ty = re() < .5 ? 'lift' : 'steer';
-    let loss = 0, a, b;
-    if (ty === 'lock'){ loss += W(ap - 8, 7, -.05 * m) + W(ap + 4, 8, -.02 * m); a = ap - 26; b = ap - 6; }
-    else if (ty === 'late'){ loss += W(ap - 16, 6, .012 * m) + W(ap + 5, 9, -.045 * m); a = ap - 14; b = ap + 6; }
-    else if (ty === 'spin'){ loss += W(ap + 14, 11, -.035 * m); a = ap + 2; b = ap + 18; }
-    else if (ty === 'lift'){ loss += W(ap + 1, 8, -.03 * m); a = ap - 6; b = ap + 4; }
-    else { loss += W(ap - 5, 6, .008 * m) + W(ap + 7, 10, -.03 * m); a = ap - 6; b = ap + 10; }
-    out.push({k: ty, ci, n: c.n, ap, a: (a % N + N) % N, b: (b % N + N) % N, i: ((Math.round((a + b) / 2)) % N + N) % N, loss: Math.max(.01, loss)});
-  });
-  return out;
-}
-// i pedali del giro mostrano l'errore: freno al 100%, gas aperto di colpo, piede alzato
-function errInputs(p, list){
-  const N = p.v.length, ix = i => ((i % N) + N) % N;
-  for (const e of list){
-    const ap = e.ap;
-    if (e.k === 'lock'){ let s = ap - 22; for (let d = -34; d <= -4; d++) if (p.brk[ix(ap + d)] > .2){ s = ap + d; break; } for (let d = 0; d < 7; d++) p.brk[ix(s + d)] = 1; for (let d = 7; d < 12; d++) p.brk[ix(s + d)] *= .78; e.a = ix(s); e.b = ix(s + 14); }
-    else if (e.k === 'late'){ let s = ap - 18; for (let d = -34; d <= -4; d++) if (p.brk[ix(ap + d)] > .2){ s = ap + d; break; } for (let d = 0; d < 4; d++){ p.brk[ix(s + d)] = 0; p.thr[ix(s + d)] = 1; } for (let d = 4; d < 13; d++) p.brk[ix(s + d)] = 1; e.a = ix(s + 2); e.b = ix(ap + 6); }
-    else if (e.k === 'spin'){ for (let d = 2; d < 9; d++) p.thr[ix(ap + d)] = 1; for (let d = 9; d < 14; d++) p.thr[ix(ap + d)] = .32; }
-    else if (e.k === 'lift'){ for (let d = -5; d < 4; d++) p.thr[ix(ap + d)] = .04; }
-    else { for (let d = 0; d < 8; d++) p.thr[ix(ap + d)] = Math.min(p.thr[ix(ap + d)], .12); }
-  }
-  p.err = list;
-  return p;
-}
-
-// ---------- analisi: mappa e lista dei micro errori ----------
-const ER = {scope: '10', sel: -1};
-function errLaps(){
-  if (ER.scope === 'a'){ const L = getLap(AN.a); return L && L.p.err ? [{n: 0, err: L.p.err, cls: L.cls, drv: L.drv, mk: () => L.p}] : []; }
-  const c = R.you, hs = c.hist.filter(h => h.err && !h.out), pick = ER.scope === 'all' ? hs : hs.slice(-10);
-  return pick.map(h => ({n: h.n, err: h.err, cls: c.cls, drv: h.drv, mk: () => variant(R.T, mkProf(R.T, c.cls, h.si), h.seed, .011)}));
-}
 function errGroups(laps){
   const g = {};
   for (const L of laps) for (const e of L.err){
@@ -1255,6 +614,7 @@ function drawErr(){
   const T = R.T, laps = errLaps(), gs = errGroups(laps), nl = Math.max(1, laps.length), tot = gs.reduce((a, q) => a + q.loss, 0), cnt = gs.reduce((a, q) => a + q.cnt, 0);
   $$('#eScope button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === ER.scope)));
   if (!gs.some(q => q.ci === ER.sel)) ER.sel = gs.length ? gs[0].ci : -1;
+  if (!laps.length){ $('#eKpi').innerHTML = ''; $('#eList').innerHTML = '<p class="note" style="margin:0">' + (refLap() ? 'Servono altri giri puliti con la traccia: ognuno si confronta con il giro migliore.' : 'Servono almeno due giri puliti con la traccia: il migliore fa da riferimento.') + '</p>'; $('#eLeg').innerHTML = ''; drawErrMap([]); drawErrTrace(null); return; }
   const w = gs[0];
   $('#eKpi').innerHTML = '<div class="kpi"><span class="k">Giri guardati</span><b>' + laps.length + '</b></div><div class="kpi"><span class="k">Errori a giro</span><b>' + nf(cnt / nl, 1) + '</b></div><div class="kpi"><span class="k">Tempo perso a giro</span><b class="' + (tot / nl > .3 ? 'red' : '') + '">' + nf(tot / nl, 2) + ' s</b></div><div class="kpi"><span class="k">Punto peggiore</span><b>' + (w ? 'Curva ' + w.n : '–') + '</b></div>';
   $('#eList').innerHTML = gs.length ? gs.map(q => { const top = Object.keys(q.by).sort((a, b) => q.by[b] - q.by[a]); return '<button type="button" data-ci="' + q.ci + '" aria-pressed="' + (q.ci === ER.sel) + '"><span class="en"><i style="background:' + ERRT[top[0]].c + '"></i><b>Curva ' + q.n + '</b><span class="m">−' + nf(q.loss, 2) + ' s</span></span><span class="et">' + (q.cnt === 1 ? '1 volta' : q.cnt + ' volte') + ' · ' + top.map(k => ERRT[k].n + (q.by[k] > 1 ? ' ×' + q.by[k] : '')).join(', ') + '</span>' + (q.ci === ER.sel ? '<span class="ew">' + ERRT[top[0]].w + ' <b>' + ERRT[top[0]].fix + '</b></span>' : '') + '</button>'; }).join('') : '<p class="note" style="margin:0">Nessun errore nei giri scelti: guida pulita.</p>';
@@ -1272,22 +632,6 @@ function drawErrMap(gs){
   for (const q of gs){ const i = q.ap, o = -T.corners[q.ci].dir * 20, x = X(i) + T.nx[i] * o, y = Y(i) + T.nz[i] * o, on = q.ci === ER.sel; h += '<g class="eg" data-ci="' + q.ci + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (on ? 15 : 12) + '" fill="' + (on ? '#fff' : '#1B1C20') + '" stroke="' + (on ? '#fff' : '#55585F') + '" stroke-width="2"/><text x="' + x.toFixed(1) + '" y="' + (y + 5).toFixed(1) + '" text-anchor="middle" font-size="14" font-weight="700" fill="' + (on ? '#000' : '#fff') + '">' + q.n + '</text></g>'; }
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.innerHTML = h;
 }
-// gas e freno nel punto scelto: il giro con l'errore contro il miglior giro
-function drawErrTrace(q){
-  const box = $('#eTr'), svg = $('svg', box), W = box.clientWidth, H = box.clientHeight, T = R.T, N = T.N;
-  if (!q || !W || !H){ svg.innerHTML = ''; $('#eTrS').textContent = ''; return; }
-  const o = q.occ[q.occ.length - 1], p = o.L.mk(), e = o.e, c = R.you, ref = (c.db[o.L.drv] && c.db[o.L.drv].lp) || mkProf(T, o.L.cls, 0);
-  $('#eTrS').textContent = 'Curva ' + q.n + ' · ' + ERRT[e.k].n + (o.L.n ? ' al giro ' + o.L.n : '') + ' · tratteggio: miglior giro';
-  const i0 = e.ap - 46, n = 76, ml = 34, mr = 8, mt = 8, mb = 22, iw = W - ml - mr, ih = H - mt - mb, X = k => ml + k / (n - 1) * iw, Yv = v => mt + ih - v * ih;
-  const line = (arr, col, w, dash) => { let s = ''; for (let k = 0; k < n; k++) s += (k ? 'L' : 'M') + X(k).toFixed(1) + ' ' + Yv(arr[((i0 + k) % N + N) % N]).toFixed(1); return '<path d="' + s + '" fill="none" stroke="' + col + '" stroke-width="' + w + '"' + (dash ? ' stroke-dasharray="5 4" stroke-opacity=".7"' : '') + ' stroke-linejoin="round"/>'; };
-  const ka = ((e.a - i0) % N + N) % N, kb = ((e.b - i0) % N + N) % N;
-  let h = '<rect x="' + X(Math.min(ka, n - 1)).toFixed(1) + '" y="' + mt + '" width="' + Math.max(2, X(Math.min(kb, n - 1)) - X(Math.min(ka, n - 1))).toFixed(1) + '" height="' + ih + '" fill="' + ERRT[e.k].c + '" fill-opacity=".16"/>';
-  for (const v of [0, .5, 1]) h += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Yv(v).toFixed(1) + '" y2="' + Yv(v).toFixed(1) + '" stroke="#26272C"/><text x="' + (ml - 6) + '" y="' + (Yv(v) + 4).toFixed(1) + '" text-anchor="end" font-size="12" fill="#9AA1AB">' + Math.round(v * 100) + '%</text>';
-  const ax = X(((q.ap - i0) % N + N) % N); h += '<line x1="' + ax.toFixed(1) + '" x2="' + ax.toFixed(1) + '" y1="' + mt + '" y2="' + (mt + ih) + '" stroke="#55585F" stroke-dasharray="3 3"/><text x="' + ax.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="#9AA1AB">apice</text>';
-  h += line(ref.thr, '#30D158', 2, true) + line(ref.brk, '#FF453A', 2, true) + line(p.thr, '#30D158', 2.6) + line(p.brk, '#FF453A', 2.6);
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.innerHTML = h;
-}
-
 function build3D(){
   const G = G3, T = R.T, M = mats(), N = T.N, hw = T.w / 2, sd = T.side;
   if (G.grp){ G.sc.remove(G.grp); G.grp.traverse(o => { if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose(); if (o.userData.own){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
@@ -1365,26 +709,6 @@ function build3D(){
   setCam(G.mode);
 }
 const RAMP = ['#FF453A', '#FF9F0A', '#FFD60A', '#30D158', '#64D2FF'];
-function buildLine3D(){
-  const G = G3, T = R.T;
-  if (G.line){ G.grp.remove(G.line); G.line.geometry.dispose(); G.line = null; }
-  const lg = $('#lyLeg');
-  if (!prefs.line || G.cmp.on){ lg.innerHTML = ''; return; }
-  const c = R.cars[G.focus], p = c.prof, N = T.N, idx = [];
-  for (let i = 0; i <= N; i++) idx.push(i % N);
-  const g = rib(T, idx, .065, i => p.n[i] - .24, i => p.n[i] + .24, 8);
-  let v0 = 1e9, v1 = 0; for (let i = 0; i < N; i++){ v0 = Math.min(v0, p.v[i]); v1 = Math.max(v1, p.v[i]); }
-  const ramp = RAMP.map(h => new THREE.Color(h)), cc = new THREE.Color(), cols = new Float32Array((N + 1) * 6);
-  for (let k = 0; k <= N; k++){
-    const i = k % N;
-    if (prefs.col === 'ped') cc.set(p.brk[i] > .04 ? 0xFF453A : p.thr[i] > .9 ? 0x30D158 : 0xFFD60A);
-    else { const f = clamp((p.v[i] - v0) / Math.max(1, v1 - v0), 0, 1) * 4, j = Math.min(3, Math.floor(f)); cc.copy(ramp[j]).lerp(ramp[j + 1], f - j); }
-    cols.set([cc.r, cc.g, cc.b, cc.r, cc.g, cc.b], k * 6);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  G.line = new THREE.Mesh(g, mats().line); G.grp.add(G.line);
-  lg.innerHTML = prefs.col === 'ped' ? '<div class="gradl" style="justify-content:flex-start;gap:14px"><span><i class="cdot" style="background:#30D158"></i>gas pieno</span><span><i class="cdot" style="background:#FFD60A"></i>parziale</span><span><i class="cdot" style="background:#FF453A"></i>freno</span></div>' : '<div class="grad" style="background:linear-gradient(90deg,' + RAMP.join(',') + ')"></div><div class="gradl"><span>' + Math.round(v0 * 3.6 / c.skill) + ' km/h</span><span>' + Math.round(v1 * 3.6 / c.skill) + ' km/h</span></div>';
-}
 function setCam(m){
   const G = G3; if (!G) return;
   if ((m === 'libera' || m === 'pista') && !G.ctl) m = 'segui';
@@ -1399,32 +723,12 @@ function setCam(m){
   updMarks();
 }
 function focusObj(){ const G = G3; if (G.cmp.on && G.cmp.gh[0]) return G.cmp.gh[0]; const c = R.cars[G.focus] || R.you; return c.m3; }
-function placeCar(c){
-  const m = c.m3, T = R.T, N = T.N, hw = T.w / 2;
-  if (c.pit > 0 || c.fin){ const i = G3.pitI[c.k]; m.position.set(T.x[i] + T.nx[i] * T.side * (hw + 13), 0, T.z[i] + T.nz[i] * T.side * (hw + 13)); m.rotation.y = Math.atan2(-T.tz[i], T.tx[i]); return; }
-  const p = c.lp || c.prof, i = Math.floor(c.fi) % N, j = (i + 1) % N, f = c.fi - Math.floor(c.fi);
-  const x = p.X[i] + (p.X[j] - p.X[i]) * f + T.nx[i] * c.lat, z = p.Z[i] + (p.Z[j] - p.Z[i]) * f + T.nz[i] * c.lat, k2 = (i + 2) % N;
-  m.position.set(x, 0, z); m.rotation.y = Math.atan2(-(p.Z[k2] - p.Z[i]), p.X[k2] - p.X[i]);
-}
-function overtake(dt){
-  const T = R.T, N = T.N, hw = T.w / 2, sp = c => (c.lp || c.prof).v[Math.floor(c.fi) % N] / c.pace;
-  for (const a of R.cars){
-    a.latT = 0;
-    if (a.pit > 0 || a.fin) continue;
-    const oa = (a.lp || a.prof).n[Math.floor(a.fi) % N];
-    for (const b of R.cars){
-      if (a === b || b.pit > 0 || b.fin) continue;
-      const d = ((b.fi - a.fi + N) % N) * T.ds;
-      if (d > 0 && d < 28 && sp(a) > sp(b) + 1.5){ const ob = (b.lp || b.prof).n[Math.floor(b.fi) % N] + b.lat, tgt = clamp(ob + (ob > 0 ? -3.6 : 3.6), -hw + 1, hw - 1); a.latT = tgt - oa; break; }
-    }
-    a.lat += (a.latT - a.lat) * (1 - Math.exp(-dt * 2.2));
-  }
-}
 function frame3D(dt){
-  const G = G3, T = R.T; if (!G || !G.grp) return;
-  if (G.rid !== R.rid) build3D();
+  const G = G3; if (!G || !R) return;
+  if (!G.grp || G.rid !== R.rid) build3D();
+  const T = R.T;
   const cmp = G.cmp.on;
-  if (!cmp){ overtake(dt); for (const c of R.cars){ if (c.relabel) relabel(c); placeCar(c); } }
+  if (!cmp){ for (const c of R.cars) placeCar(c); }
   else cmpStep(dt);
   const fo = focusObj(), fp = fo.position;
   let da = fo.rotation.y - G.hd; da = ((da + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
@@ -1460,25 +764,12 @@ function frame3D(dt){
   G.sky.position.copy(G.cam.position);
   G.rd.render(G.sc, G.cam);
 }
-function upd3DHud(){
-  const G = G3; if (!G) return;
-  const h = $('#h3Car');
-  if (G.cmp.on){ h.innerHTML = '<b>Confronto traiettorie</b><span><span class="lA">A</span> e <span class="lB">B</span> partono insieme dal traguardo</span>'; return; }
-  const c = R.cars[G.focus] || R.you, C = CLS[c.cls], p = c.lp || c.prof, i = Math.floor(c.fi) % R.T.N, inP = c.pit > 0 || c.fin;
-  const oc = order().filter(o => o.cls === c.cls);
-  h.innerHTML = '<b>#' + c.num + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (inP ? (c.fin ? 'Arrivato' : 'Ai box') : Math.round(p.v[i] * 3.6 / c.pace) + ' km/h · marcia ' + p.gear[i] + ' · ' + lt(R.t - c.lapStart)) + '</span>';
-}
-function updCList(){
-  const G = G3, el = $('#cList'); if (!el || !R) return;
-  const ord = order(), f = G ? G.focus : R.you.k;
-  el.innerHTML = ord.map((c, k) => '<button type="button" data-k="' + c.k + '" aria-pressed="' + (c.k === f) + '"><span class="m">P' + (k + 1) + '</span><span><span class="cn"><span class="cdot" style="background:' + CLS[c.cls].col + '"></span><b>#' + c.num + '</b> ' + esc(c.drv) + (c.you ? ' (tu)' : '') + '</span><small>' + esc(c.model) + '</small></span><span class="m">' + (c.pit > 0 ? 'box' : k ? gapStr(ord[0], c) : '') + '</span></button>').join('');
-}
 // confronto traiettorie in 3D
 let pendingCmp = false;
 function setCmp(on){
   const G = G3;
   $('#m3g').hidden = on; $('#m3c').hidden = !on; $('#m3l').hidden = on;
-  if (!G){ pendingCmp = on; return; }
+  if (!G || !R){ pendingCmp = on; return; }
   for (const m of G.cmp.gh) G.grp.remove(m);
   for (const m of G.cmp.ln){ G.grp.remove(m); m.geometry.dispose(); }
   G.cmp.gh = []; G.cmp.ln = [];
@@ -1519,79 +810,6 @@ function updCmpUi(){
 }
 
 // ---------- analisi ----------
-const AN = {a: '', b: '', opts: [], cache: {}, d: null, cur: -1};
-function lapOpts(){
-  const o = [], T = R.T;
-  for (const c of R.cars.filter(x => x.team)){
-    const cl = c.hist.filter(h => h.clean), best = {}, grp = CLS[c.cls].n + ' · #' + c.num + ' ' + c.model;
-    for (const h of cl) if (!best[h.drv] || h.t < best[h.drv].t) best[h.drv] = h;
-    for (const d of c.drvs){ const h = best[d]; if (h) o.push(optR('b' + c.num + d, grp, (DRV[d].you ? 'Tuo migliore' : d + ', migliore') + ' · ' + lt(h.t) + ' (giro ' + h.n + ')', c, h)); }
-    if (c.you) cl.slice(-10).reverse().forEach(h => { if (h !== best[h.drv]) o.push(optR('l' + c.num + '_' + h.n, grp, 'Giro ' + h.n + ' · ' + h.drv + ' · ' + lt(h.t), c, h)); });
-  }
-  const yc = R.you.cls;
-  for (const d of ['Simone T.', 'Federica C.']){
-    const dv = DRV[d], seed = hstr(T.id + d), pace = dv.sk * 1.0006, p = variant(T, mkProf(T, yc, dv.si), seed, .009);
-    o.push({id: 'x' + d, grp: 'Sessioni di ieri (esempio) · ' + CLS[yc].n, label: d + ', migliore · ' + lt(p.T * pace), cls: yc, drv: d, mk: () => ({p, pace})});
-  }
-  return o;
-}
-function optR(id, grp, label, c, h){ return {id, grp, label, cls: c.cls, drv: h.drv, mk: () => ({p: variant(R.T, mkProf(R.T, c.cls, h.si), h.seed, .011), pace: h.pace})}; }
-function getLap(id){
-  const o = AN.opts.find(x => x.id === id); if (!o) return null;
-  const key = R.rid + '|' + id;
-  if (!AN.cache[key]){ const L = o.mk(); AN.cache[key] = {p: L.p, pace: L.pace, T: L.p.T * L.pace, cls: o.cls, drv: o.drv, label: o.label}; }
-  return AN.cache[key];
-}
-function anaPrep(){
-  AN.opts = lapOpts();
-  const has = id => AN.opts.some(o => o.id === id), yb = 'b' + R.you.num + R.you.drvs[0];
-  if (!has(AN.a)) AN.a = has(yb) ? yb : (AN.opts[0] || {}).id || '';
-  const oa = AN.opts.find(o => o.id === AN.a);
-  if (!has(AN.b) || AN.b === AN.a){ const ob = AN.opts.find(o => o.id !== AN.a && oa && o.cls === oa.cls && o.drv !== oa.drv) || AN.opts.find(o => o.id !== AN.a); AN.b = ob ? ob.id : ''; }
-  const html = sel => { const groups = []; AN.opts.forEach(o => { let g = groups.find(x => x.n === o.grp); if (!g) groups.push(g = {n: o.grp, o: []}); g.o.push(o); }); return groups.map(g => '<optgroup label="' + esc(g.n) + '">' + g.o.map(o => '<option value="' + esc(o.id) + '"' + (o.id === sel ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</optgroup>').join(''); };
-  $('#aA').innerHTML = html(AN.a); $('#aB').innerHTML = html(AN.b); $('#c3A').innerHTML = html(AN.a); $('#c3B').innerHTML = html(AN.b);
-}
-function drawAnalisi(){
-  anaPrep();
-  const A = getLap(AN.a), B = getLap(AN.b), T = R.T;
-  $('#aSub').textContent = T.M.n + ' · ' + (A ? CLS[A.cls].n : '') + ' · ' + nf(T.L / 1000, 2) + ' km, ' + T.corners.length + ' curve';
-  if (!A || !B){ $('#aFind').textContent = $('#aFind2').textContent = 'Servono almeno due giri puliti: aspetta qualche giro della simulazione.'; return; }
-  const N = T.N, st = 2, n = Math.floor(N / st) + 1, d = {n, st, x: new Float32Array(n), dl: new Float32Array(n), vA: new Float32Array(n), vB: new Float32Array(n), tA: new Float32Array(n), tB: new Float32Array(n), bA: new Float32Array(n), bB: new Float32Array(n), gA: new Float32Array(n), gB: new Float32Array(n), A, B};
-  for (let k = 0; k < n; k++){
-    const i = Math.min(N, k * st), j = i % N;
-    d.x[k] = i * T.ds; d.dl[k] = B.p.t[i] * B.pace - A.p.t[i] * A.pace;
-    d.vA[k] = A.p.v[j] * 3.6 / A.pace; d.vB[k] = B.p.v[j] * 3.6 / B.pace;
-    d.tA[k] = A.p.thr[j] * 100; d.tB[k] = B.p.thr[j] * 100; d.bA[k] = A.p.brk[j] * 100; d.bB[k] = B.p.brk[j] * 100; d.gA[k] = A.p.gear[j]; d.gB[k] = B.p.gear[j];
-  }
-  AN.d = d;
-  // curve
-  const cor = T.corners.map(c => {
-    const a = Math.round(c.apex / st), k0 = Math.max(0, a - 20), k1 = Math.min(n - 1, a + 12);
-    let mA = 1e9, mB = 1e9; for (let k = Math.max(0, a - 4); k <= Math.min(n - 1, a + 4); k++){ mA = Math.min(mA, d.vA[k]); mB = Math.min(mB, d.vB[k]); }
-    const bp = arr => { for (let k = a; k > Math.max(1, a - 40); k--) if (arr[k] > 5 && arr[k - 1] <= 5) return (a - k) * st * T.ds || null; return null; };
-    return {c, dt: d.dl[k1] - d.dl[k0], mA, mB, pA: bp(d.bA), pB: bp(d.bB)};
-  });
-  const tot = d.dl[n - 1], bFast = tot < 0, nameA = A.drv === R.you.drvs[0] && AN.a.startsWith('b') ? 'Il tuo giro migliore' : 'A (' + A.drv + ')', nameB = 'B (' + B.drv + ')';
-  const key = cor.slice().sort((x, y) => bFast ? x.dt - y.dt : y.dt - x.dt)[0];
-  let tx = (bFast ? nameB : nameA) + ' è più veloce di ' + nf(Math.abs(tot), 3) + ' secondi.';
-  if (key && Math.abs(key.dt) > .005){
-    const w = bFast ? 'B' : 'A', why = [];
-    const late = bFast ? (key.pA != null && key.pB != null ? key.pA - key.pB : 0) : (key.pA != null && key.pB != null ? key.pB - key.pA : 0);
-    if (late > 3) why.push('frena ' + Math.round(late) + ' m più tardi');
-    const dv = bFast ? key.mB - key.mA : key.mA - key.mB;
-    if (dv > 1) why.push('porta ' + Math.round(dv) + ' km/h in più a centro curva');
-    tx += ' La differenza più grande è in curva ' + key.c.n + ': ' + w + ' guadagna ' + nf(Math.abs(key.dt), 3) + ' s' + (why.length ? ' (' + why.join(' e ') + ')' : '') + '.';
-  }
-  $('#aFind').textContent = tx; $('#aFind2').textContent = tx;
-  $('#aKpi').innerHTML = '<div class="kpi"><span class="k lA">Giro A</span><b>' + lt(A.T) + '</b></div><div class="kpi"><span class="k lB">Giro B</span><b>' + lt(B.T) + '</b></div><div class="kpi"><span class="k">Differenza B − A</span><b>' + sg(tot) + '</b></div>';
-  // settori
-  const sa = [A.p.t[T.sec[0]] * A.pace, (A.p.t[T.sec[1]] - A.p.t[T.sec[0]]) * A.pace, (A.p.T - A.p.t[T.sec[1]]) * A.pace];
-  const sb = [B.p.t[T.sec[0]] * B.pace, (B.p.t[T.sec[1]] - B.p.t[T.sec[0]]) * B.pace, (B.p.T - B.p.t[T.sec[1]]) * B.pace];
-  $('#aSec').innerHTML = [0, 1, 2].map(k => { const dd = sb[k] - sa[k], bf = dd < 0; return '<article class="tl sct"><span class="lb">Settore ' + (k + 1) + '</span><b class="' + (bf ? 'lB' : 'lA') + '">' + sg(dd) + '</b><span class="lb2">' + (Math.abs(dd) < 5e-4 ? 'Uguali' : (bf ? 'B' : 'A') + ' più veloce') + '</span><div class="sab"><div><span class="lA">A</span><b>' + lt(sa[k]) + '</b></div><div><span class="lB">B</span><b>' + lt(sb[k]) + '</b></div></div></article>'; }).join('');
-  const hot = cor.slice().sort((x, y) => Math.abs(y.dt) - Math.abs(x.dt)).slice(0, 3);
-  $('#aCor').innerHTML = '<thead><tr><th>Curva</th><th class="r">Vel. minima A</th><th class="r">Vel. minima B</th><th class="r hm">Frenata A</th><th class="r hm">Frenata B</th><th class="r">Tempo B − A</th></tr></thead><tbody>' + cor.map(o => '<tr class="' + (hot.includes(o) ? 'hot' : '') + '"><td>Curva ' + o.c.n + ' <span class="k">' + (o.c.dir > 0 ? 'sinistra' : 'destra') + '</span></td><td class="m r">' + Math.round(o.mA) + '</td><td class="m r">' + Math.round(o.mB) + '</td><td class="m r hm">' + (o.pA != null ? Math.round(o.pA) + ' m' : '–') + '</td><td class="m r hm">' + (o.pB != null ? Math.round(o.pB) + ' m' : '–') + '</td><td class="m r ' + (o.dt < 0 ? 'lB' : 'lA') + '">' + sg(o.dt) + '</td></tr>').join('') + '</tbody>';
-  drawCharts(); drawAMap(); setCur(AN.cur >= 0 && AN.cur < n ? AN.cur : Math.round(n * .3));
-}
 function chartSvg(svg, cfg){
   const d = AN.d, W = svg.clientWidth, H = svg.clientHeight; if (!W || !H || !d) return;
   const ml = 46, mr = 8, mt = cfg.cor ? 18 : 6, mb = cfg.xax ? 22 : 4, iw = W - ml - mr, ih = H - mt - mb, L = R.T.L;
@@ -1677,10 +895,6 @@ function plan(o){
   return {stints, laps, stops, pitT, D: Dd, end: t};
 }
 function parseLap(s){ const m = String(s).trim().replace(',', '.').match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); if (!m) return NaN; return (m[1] ? +m[1] * 60 : 0) + +m[2]; }
-function stratDefaults(){
-  const c = R.you, cl = c.hist.filter(h => h.clean).slice(-6);
-  return {h: R.M.h, lap: cl.length ? cl.reduce((a, h) => a + h.t, 0) / cl.length : lapEst(c), cons: +(needOf(c) * 100).toFixed(2), pit: R.M.pit, ref: 32, tyre: 13};
-}
 function writeStrat(){ const o = SG.inp; $('#stH').value = o.h; $('#stLap').value = lt(o.lap); $('#stCons').value = o.cons; $('#stPit').value = o.pit; $('#stRef').value = o.ref; $('#stTyre').value = o.tyre; }
 function drawStrat(reset){
   if (reset || !SG.inp){ SG.inp = stratDefaults(); writeStrat(); SG.sel = -1; }
@@ -1692,63 +906,19 @@ function drawStrat(reset){
   SG.inp = o;
   const S = [['Gomme nuove a ogni sosta', {dbl: false}], ['Gomme per due stint', {dbl: true}], ['Due stint e risparmio del 3%', {dbl: true, save: true}]].map(a => ({n: a[0], r: plan(Object.assign({}, o, a[1]))}));
   let bi = 0; S.forEach((s, k) => { const b = S[bi].r; if (s.r.laps > b.laps || (s.r.laps === b.laps && s.r.end < b.end)) bi = k; });
-  const sel = SG.sel >= 0 ? SG.sel : bi, P = S[sel].r, drv = R.you.drvs;
+  const sel = SG.sel >= 0 ? SG.sel : bi, P = S[sel].r;
   $('#sBestT').textContent = sel === bi ? 'Piano consigliato' : 'Piano scelto';
   $('#sBestN').textContent = S[sel].n;
   $('#sStops').textContent = P.stops; $('#sLaps').textContent = P.laps;
   $('#sPitT').textContent = Math.floor(P.pitT / 60) + ':' + String(Math.round(P.pitT % 60)).padStart(2, '0');
-  $('#sTl').innerHTML = P.stints.map((s, k) => '<div class="tls d' + (Math.floor(k / 2) % 2) + '" style="flex:' + Math.max(1, s.t1 - s.t0).toFixed(0) + ' 1 0" title="Stint ' + (k + 1) + ': ' + giri(s.laps) + '"><b>' + s.laps + '</b>' + (P.stints.length <= 10 ? '<span>giri</span>' : '') + '</div>' + (k < P.stints.length - 1 ? '<div class="tlp" style="flex:' + Math.max(1, P.stints[k + 1].t0 - s.t1).toFixed(0) + ' 1 0"></div>' : '')).join('');
+  $('#sTl').innerHTML = P.stints.map((s, k) => '<div class="tls d' + (k % 2) + '" style="flex:' + Math.max(1, s.t1 - s.t0).toFixed(0) + ' 1 0" title="Stint ' + (k + 1) + ': ' + giri(s.laps) + '"><b>' + s.laps + '</b>' + (P.stints.length <= 10 ? '<span>giri</span>' : '') + '</div>' + (k < P.stints.length - 1 ? '<div class="tlp" style="flex:' + Math.max(1, P.stints[k + 1].t0 - s.t1).toFixed(0) + ' 1 0"></div>' : '')).join('');
   $('#sTlEnd').textContent = 'Arrivo dopo ' + hms(P.end);
-  $('#sTleg').innerHTML = '<span><i style="background:#64D2FF"></i>' + esc(drv[0]) + '</span><span><i style="background:#FF9F0A"></i>' + esc(drv[1] || drv[0]) + '</span><span><i style="background:#000;border:1px solid #4A4B52"></i>sosta</span><span>Cambio pilota ogni due stint</span>';
+  $('#sTleg').innerHTML = '<span><i style="background:#64D2FF"></i>stint</span><span><i style="background:#FF9F0A"></i>stint dopo la sosta</span><span><i style="background:#000;border:1px solid #4A4B52"></i>sosta</span>';
   $('#sCmp').innerHTML = '<thead><tr><th>Strategia</th><th class="r">Soste</th><th class="r">Giri</th><th class="r hm">Ai box</th><th class="r">Arrivo</th></tr></thead><tbody>' + S.map((s, k) => '<tr data-k="' + k + '" class="' + (k === sel ? 'sel' : '') + '"><td>' + s.n + (k === bi ? '<span class="best">Migliore</span>' : '') + '</td><td class="m r">' + s.r.stops + '</td><td class="m r">' + s.r.laps + '</td><td class="m r hm">' + Math.round(s.r.pitT) + ' s</td><td class="m r">' + hms(s.r.end) + '</td></tr>').join('') + '</tbody>';
   $('#sStick').innerHTML = '<span>' + P.stops + ' soste · ' + P.laps + ' giri</span><span class="k">' + S[sel].n + '</span>';
   updStratNow();
 }
-function updStratNow(){
-  const c = R.you, C = CLS[c.cls], need = needOf(c), k = boxIn(c), lapsRace = Math.max(0, (R.dur - R.t) / lapEst(c)), lapsE = c.e / need;
-  const stops = c.fin ? 0 : Math.max(0, Math.ceil((lapsRace - lapsE) / Math.floor(1 / need) - .02));
-  $('#sNowT').textContent = '#' + c.num + ' ' + c.drv + ' · giro ' + (c.lap + 1);
-  const tiles = [[C.ve ? 'Energia adesso' : 'Carburante adesso', Math.round(c.e * 100) + '%', nf(lapsE, 1) + ' giri con quello che resta'], ['Box consigliato', c.fin ? '–' : lapsRace <= k + .3 ? 'Non serve' : 'Giro ' + (c.lap + k), c.fin ? 'gara finita' : lapsRace <= k + .3 ? 'arrivi alla fine' : k <= 1 ? 'a fine di questo giro' : 'tra ' + k + ' giri'], ['Soste ancora da fare', String(stops), stops === 1 ? 'sosta' : 'soste'], ['Giri che restano', String(Math.round(lapsRace)), 'circa, al ritmo di adesso'], ['Alla prossima sosta metti', Math.round(Math.min(1, (lapsRace - k + 1) * need * 1.03 + need * .4) * 100) + '%', C.ve ? 'di energia virtuale' : 'di carburante'], ['Tempo che resta', R.t >= R.dur ? '0:00:00' : hms(R.dur - R.t), R.M.race]];
-  $('#sNow').innerHTML = tiles.map(r => '<article class="tl"><span class="lb">' + r[0] + '</span><b class="big">' + r[1] + '</b><span class="lb2">' + r[2] + '</span></article>').join('');
-}
-
 // ---------- squadra ----------
-function drawSquad(){
-  const T = R.T, you = R.you, mate = R.mate, yc = you.cls, mc = mate ? mate.cls : yc;
-  if (!prefs.qc || (prefs.qc !== yc && prefs.qc !== mc)) prefs.qc = yc;
-  $('#qSub').textContent = 'Chi è online, chi va più forte a ' + T.M.n + ' e i setup condivisi.';
-  const stat = d => {
-    for (const c of [you, mate]) if (c && c.drvs.includes(d)){ if (c.drv === d) return [c.pit > 0 ? 'Ai box ora · #' + c.num : 'In pista ora · #' + c.num + ' ' + c.model, 'on', 'In pista']; return ['Prossimo turno sulla #' + c.num, 'on', 'Online']; }
-    return d === 'Simone T.' ? ['Ultimo accesso 3 ore fa', '', 'Offline'] : ['Nel menu di gioco', 'on', 'Online'];
-  };
-  const names = Object.keys(DRV);
-  $('#qOn').textContent = names.filter(n => stat(n)[1]).length + ' online su ' + names.length;
-  $('#qDrv').innerHTML = names.map(n => { const s = stat(n); return '<div class="dr ' + s[1] + '"><div class="av">' + DRV[n].ini + '</div><div><b>' + esc(n) + (DRV[n].you ? ' (tu)' : '') + '</b><small>' + esc(s[0]) + '</small></div><span class="st ' + s[1] + '">' + s[2] + '</span></div>'; }).join('');
-  const cl = [...new Set([yc, mc])];
-  $('#qCls').innerHTML = cl.map(k => '<button type="button" class="chip" data-q="' + k + '" aria-pressed="' + (prefs.qc === k) + '"><i style="background:' + CLS[k].col + '"></i>' + CLS[k].n + '</button>').join('');
-  const K = prefs.qc, rows = [];
-  for (const c of R.cars.filter(x => x.team && x.cls === K)) for (const d of c.drvs){
-    const b = c.db[d]; if (!b || !b.t) continue;
-    const l = c.hist.filter(h => h.clean && h.drv === d), last = l.slice(-10), mu = last.reduce((a, h) => a + h.t, 0) / Math.max(1, last.length);
-    const sd = Math.sqrt(last.reduce((a, h) => a + (h.t - mu) * (h.t - mu), 0) / Math.max(1, last.length));
-    rows.push({d, t: b.t, s: b.s.slice(), laps: c.hist.filter(h => h.drv === d).length, sd, src: 'gara di oggi'});
-  }
-  if (K === yc) for (const d of ['Simone T.', 'Federica C.']){
-    const dv = DRV[d], p = variant(T, mkProf(T, K, dv.si), hstr(T.id + d), .009), pace = dv.sk * 1.0006;
-    rows.push({d, t: p.T * pace, s: [p.tS[0] * pace, (p.tS[1] - p.tS[0]) * pace, (p.T - p.tS[1]) * pace], laps: 18 + hstr(d) % 20, sd: .18 + (hstr(d) % 9) / 40, src: 'ieri'});
-  }
-  rows.sort((a, b) => a.t - b.t);
-  const bs = [0, 1, 2].map(k => Math.min(...rows.map(r => r.s[k])));
-  $('#qLbT').textContent = 'Classifica interna · ' + T.M.n;
-  $('#qLb').innerHTML = '<thead><tr><th>Pos</th><th>Pilota</th><th class="r">Migliore</th><th class="r">Distacco</th><th class="r hm">S1</th><th class="r hm">S2</th><th class="r hm">S3</th><th class="r hm">Ottimale</th><th class="r">Giri</th><th class="r hm">Costanza</th></tr></thead><tbody>' +
-    (rows.map((r, k) => '<tr class="' + (DRV[r.d].you ? 'you' : '') + '"><td class="m">' + (k + 1) + '</td><td><b>' + esc(r.d) + '</b><small>' + r.src + '</small></td><td class="m r">' + lt(r.t) + '</td><td class="m r">' + (k ? sg(r.t - rows[0].t) : '–') + '</td>' + r.s.map((s, q) => '<td class="m r hm' + (s <= bs[q] + 5e-4 ? ' pur' : '') + '">' + lt(s) + '</td>').join('') + '<td class="m r hm">' + lt(r.s[0] + r.s[1] + r.s[2]) + '</td><td class="m r">' + r.laps + '</td><td class="m r hm">± ' + nf(r.sd, 2) + ' s</td></tr>').join('') || '<tr><td colspan="10">Nessun giro ancora in questa classe.</td></tr>') + '</tbody>';
-  const ses = [['2 ore fa', 'Luca B.', 'monza', 'HY', 31], ['5 ore fa', 'Giulia F.', 'spa', 'GT3', 24], ['ieri', 'Simone T.', 'imola', 'HY', 40], ['ieri', 'Federica C.', 'portimao', 'HY', 18], ['2 giorni fa', 'Andrea M.', 'bahrain', 'GT3', 35], ['3 giorni fa', 'Marco R.', 'cota', 'HY', 27]];
-  $('#qSes').innerHTML = ses.map(s => { const m = TMETA[s[2]], best = m.lap * CLS[s[3]].r * (DRV[s[1]].sk + .0024); return '<li><span><b>' + esc(s[1]) + '</b> · ' + m.n + '<br><span class="k">' + (s[3] === 'HY' ? 'Ferrari 499P' : 'Ferrari 296 LMGT3') + ' · ' + giri(s[4]) + ' · ' + s[0] + '</span></span><span class="m">' + lt(best) + '</span></li>'; }).join('');
-  const mod = c => c ? c.model : '';
-  const sets = [['Gara asciutto v3', 'Luca B.', mod(you), 'Ala posteriore 4 · pressioni a caldo 172 kPa · ripartizione freni 54,0%'], ['Qualifica', 'Marco R.', mod(you), 'Ala 3 · altezze −2 mm · controllo trazione 3'], ['Gara notte', 'Giulia F.', mod(mate), 'Ala 6 · pressioni a caldo 168 kPa · ABS 5']];
-  $('#qSet').innerHTML = sets.map(s => '<div><b>' + esc(s[0]) + '</b> <span class="k">· ' + esc(s[1]) + ' · ' + esc(s[2]) + ' · ' + T.M.n + '</span><p>' + esc(s[3]) + '</p></div>').join('');
-}
-
 // ---------- circuiti e auto ----------
 function miniMap(id){
   const p = TRK[id].pts; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -1767,7 +937,7 @@ function drawCat(){
   const keep = (grp, txt) => (f === 'tutti' || grp === f) && (!q || txt.toLowerCase().includes(q));
   const bdg = (k, lab) => { const b = PKG[k]; return '<span class="bdg" style="background:' + b[1] + ';color:' + b[2] + '">' + esc(lab || b[0]) + '</span>'; };
   const tr = CT.filter(t => keep(PKG[t[3]][3], t.join(' ')));
-  $('#cT').innerHTML = tr.map(t => '<article class="tc"><div class="tcm' + (t[5] ? '' : ' no') + '">' + (t[5] ? miniMap(t[5]) : 'Mappa 3D dal primo giro registrato in gioco') + '</div><div class="tch"><h3>' + esc(t[0]) + '</h3>' + bdg(t[3], t[4]) + '</div><p class="k">' + esc(t[1]) + ' · ' + nf(t[6], 3) + ' km</p><p>' + esc(t[2]) + '</p>' + (t[5] ? '<button type="button" class="use" data-t="' + t[5] + '" aria-pressed="' + (R.T.id === t[5]) + '">' + (R.T.id === t[5] ? 'In uso nella simulazione' : 'Usa nella simulazione') + '</button>' : '') + '</article>').join('');
+  $('#cT').innerHTML = tr.map(t => '<article class="tc"><div class="tcm' + (t[5] ? '' : ' no') + '">' + (t[5] ? miniMap(t[5]) : 'Mappa 3D dal primo giro registrato in gioco') + '</div><div class="tch"><h3>' + esc(t[0]) + '</h3>' + bdg(t[3], t[4]) + '</div><p class="k">' + esc(t[1]) + ' · ' + nf(t[6], 3) + ' km</p><p>' + esc(t[2]) + '</p></article>').join('');
   $('#cTn').hidden = tr.length > 0;
   let nC = 0;
   const cbd = $('#cCls'); if (cbd && !cbd.innerHTML) cbd.innerHTML = clsBand();
@@ -1777,68 +947,6 @@ function drawCat(){
 }
 
 // ---------- danni, ibrido, elettronica ----------
-// Zone di carrozzeria nell'ordine di LMU (mDentSeverity): 0 anteriore, 1 ant. sinistra, 2 fiancata sx, 3 post. sinistra, 4 posteriore, 5 post. destra, 6 fiancata dx, 7 ant. destra
-const ZN = ['anteriore', 'anteriore sinistra', 'fiancata sinistra', 'posteriore sinistra', 'posteriore', 'posteriore destra', 'fiancata destra', 'anteriore destra'];
-const ZW = [[0, 1], [0], [0, 2], [2], [2, 3], [3], [1, 3], [1]];
-const ZP = [[0, -.86], [-.62, -.74], [-.78, 0], [-.62, .74], [0, .86], [.62, .74], [.78, 0], [.62, -.74]];
-const ZWT = [3, 2, 1.2, 1, 1.6, 1, 1.2, 2];
-function newDmg(){ return {dent: [0, 0, 0, 0, 0, 0, 0, 0], wing: false, aero: 0, susp: [0, 0, 0, 0], flat: [false, false, false, false], imp: null, log: []}; }
-const integ = d => clamp(1 - d.dent.reduce((a, b) => a + b, 0) / 16 - (d.wing ? .5 : 0), 0, 1);
-const repairEst = d => Math.round(d.dent.reduce((a, b) => a + (b === 2 ? 11 : b ? 4 : 0), 0) + (d.wing ? 25 : 0) + d.susp.reduce((a, b) => a + b, 0) * 55);
-const dmgPen = d => d.aero * .07 + (d.susp[0] + d.susp[1] + d.susp[2] + d.susp[3]) / 4 * .05 + (d.wing ? .03 : 0);
-const hasDmg = d => d.dent.some(Boolean) || d.wing || d.flat.some(Boolean) || d.aero > .004 || d.susp.some(x => x > .004);
-const heavy = d => d.wing || d.flat.some(Boolean) || d.dent.includes(2);
-function pickZ(){ let x = R.rnd() * ZWT.reduce((a, b) => a + b, 0); for (let k = 0; k < 8; k++){ x -= ZWT[k]; if (x <= 0) return k; } return 0; }
-function mkEl(cls){ const gt = cls === 'GT3' || cls === 'GTE'; return {tc: gt ? 5 : 4, tcMax: gt ? 12 : 11, slip: 3, slipMax: 9, cut: 2, cutMax: 9, abs: gt ? 6 : 0, absMax: gt ? 12 : 0, map: gt ? 1 : 3, mapMax: gt ? 3 : 5, mig: gt ? 0 : 2, migMax: gt ? 0 : 5, arbF: 3, arbR: 2, arbMax: 5, bias: gt ? .565 : .542}; }
-function contact(c, zone, sev){
-  const d = c.dm, r = R.rnd;
-  d.dent[zone] = Math.max(d.dent[zone], sev);
-  if (zone === 4 && sev === 2 && r() < .35) d.wing = true;
-  d.aero = clamp(d.aero + (sev === 2 ? .08 : .028) * (zone === 0 || zone === 4 ? 1.3 : 1) + r() * .012, 0, .6);
-  const ws = ZW[zone], w = ws[Math.floor(r() * ws.length)];
-  if (sev === 2 || r() < .45) d.susp[w] = clamp(d.susp[w] + (sev === 2 ? .1 : .025) + r() * .035, 0, 1);
-  const flat = sev === 2 && r() < .2;
-  if (flat) d.flat[w] = true;
-  const zp = ZP[zone];
-  d.imp = {t: R.t, zone, sev, x: zp[0] + (r() - .5) * .25, y: zp[1] + (r() - .5) * .2};
-  d.log.push(d.imp); if (d.log.length > 10) d.log.shift();
-  if (c.you || (c.team && !R.ff)){
-    const what = sev === 2 ? 'urto forte' : 'contatto';
-    let tx = (c.you ? what.charAt(0).toUpperCase() + what.slice(1) : 'Compagno di squadra #' + c.num + ': ' + what) + ' in zona ' + ZN[zone] + '.';
-    if (d.wing) tx += ' Ala posteriore staccata: box, box!';
-    else if (flat) tx += ' Gomma ' + TYL[w].toLowerCase() + ' forata: rientra ai box.';
-    else tx += ' Aerodinamica −' + Math.round(d.aero * 100) + '%' + (c.you ? ', l\'auto è guidabile.' : '.');
-    say(sev === 2 ? 'warn' : 'info', tx, true);
-  }
-}
-function carTick(c, dts){
-  const T = R.T, C = CLS[c.cls], p = c.lp || c.prof, inP = c.pit > 0 || c.fin, N = T.N, i = Math.min(N - 1, Math.floor(c.fi)), j = (i + 1) % N;
-  const v = inP ? 0 : p.v[i] / c.pace, vk = v * 3.6, lat = inP ? 0 : v * v * T.kap[i] / 9.81;
-  const lon = inP ? 0 : clamp((p.v[j] * p.v[j] - p.v[i] * p.v[i]) / (2 * p.seg[i]) / (c.pace * c.pace) / 9.81, -4.5, 2);
-  const br = inP ? 0 : p.brk[i], th = inP ? 0 : p.thr[i];
-  if (!c.tt){ c.tt = [84, 83, 83, 82]; c.btT = [380, 380, 300, 300]; c.hy = {soc: .62, st: 1, tq: 0, kw: 0, mt: 58}; c.eng = {w: 90, o: 106}; c.gt = []; c.gm = {lat: 0, brk: 0, lap: -1}; }
-  const k1 = 1 - Math.exp(-dts / 3.5), k2 = 1 - Math.exp(-dts / 1.2), k3 = 1 - Math.exp(-dts / 10);
-  for (let k = 0; k < 4; k++){
-    const left = k % 2 === 0, front = k < 2, load = left ? Math.max(0, -lat) : Math.max(0, lat);
-    const tg = inP ? 72 : 80 + (R.trkT - 26) * .4 + 4.2 * load + (front ? 5 * br + 2 : 0) + .14 * c.tyreAge + (1 - c.wear[k]) * 6 + (c.dm.flat[k] ? 22 : 0);
-    c.tt[k] += (tg - c.tt[k]) * k1;
-    c.btT[k] += ((inP ? 250 : (front ? 300 : 255) + br * (front ? 780 : 560) + v * (front ? 1.25 : 1.05) + (left ? 6 : -4) * (T.side < 0 ? 1 : -1)) - c.btT[k]) * k2;
-  }
-  c.eng.w += ((inP ? 84 : 86 + vk / 40 + (R.air - 18) * .3 + c.dm.dent[0] * 3) - c.eng.w) * k3;
-  c.eng.o += ((inP ? 98 : 99 + vk / 25 + (R.air - 18) * .4) - c.eng.o) * k3;
-  if (C.hy){
-    const h = c.hy;
-    if (!inP && br > .1){ h.st = 3; h.kw = Math.round(30 + 170 * br); h.tq = -Math.round(260 * br); h.soc = Math.min(.95, h.soc + br * dts * .012); }
-    else if (!inP && th > .9 && vk > 190){ h.st = 2; h.kw = 0; h.tq = Math.round(240 + 30 * Math.sin(R.t * 1.7)); h.soc = Math.max(.12, h.soc - dts * .006); }
-    else { h.st = 1; h.kw = 0; h.tq = 0; }
-    h.mt += ((inP ? 46 : 52 + (h.st > 1 ? 16 : 0)) - h.mt) * k3;
-  }
-  c.g = {lat, lon};
-  c.gt.push([lat, lon]); if (c.gt.length > 40) c.gt.shift();
-  if (c.gm.lap !== c.lap) c.gm = {lat: 0, brk: 0, lap: c.lap};
-  c.gm.lat = Math.max(c.gm.lat, Math.abs(lat)); c.gm.brk = Math.max(c.gm.brk, -lon);
-}
-
 // ---------- sagome viste dall'alto (disegnate per LMU Lab, una per classe) ----------
 let UID = 0;
 const TVD = {HY: [200, 500, 1], P2: [190, 470, 1], P3: [182, 452, 1], GT3: [204, 470, 0], GTE: [198, 462, 0]};
@@ -1904,161 +1012,19 @@ function topSvg(cls, num, plain, liv, model){
     (plain ? '' : '<circle cx="0" cy="' + f(nb) + '" r="17" fill="#fff" stroke="' + col + '" stroke-width="3"/><text class="num" x="0" y="' + f(nb) + '">' + esc(num) + '</text>') +
     '<g class="imp" data-imp style="display:none"><circle r="9" fill="#FF453A"/><circle class="ring" r="9" fill="none" stroke="#FF453A" stroke-width="3"/></g></svg>';
 }
-function coHtml(c, k, mode){
-  const m = c.tt ? c.tt[k] : 80, left = k % 2 === 0, o = m - 3, i = m + 4, wr = Math.round(c.wear[k] * 100), d = c.dm;
-  if (mode === 'dmg'){
-    const s = d.susp[k], bad = s > .004, col = d.flat[k] || s > .1 ? '#FF453A' : bad ? '#FFD60A' : '#30D158';
-    return '<div class="tn">' + TYN[k] + '</div><div class="tb2" style="color:' + col + '">' + (d.flat[k] ? 'Forata' : bad ? '−' + Math.max(1, Math.round(s * 100)) + '%' : 'OK') + '</div><div class="tk">' + (d.flat[k] ? 'Gomma a terra: box' : bad ? 'Sospensione danneggiata' : 'Sospensione integra') + '</div>';
-  }
-  let h = '<div class="tn">' + TYN[k] + ' · <b' + (wr < 45 ? ' class="yel"' : '') + '>' + wr + '%</b></div><div class="tb2" style="color:' + tcol(m) + '">' + Math.round(m) + '°</div>';
-  h += '<div class="t3">' + (left ? [o, m, i] : [i, m, o]).map(t => '<i style="background:' + tcol(t) + '">' + Math.round(t) + '</i>').join('') + '</div>';
-  h += '<div class="tk">' + Math.round(150 + .25 * m) + ' kPa' + (c.btT ? '<br>Freno ' + Math.round(c.btT[k]) + ' °C' : '') + '</div>';
-  if (d.flat[k]) h += '<div class="tk warn">Forata</div>';
-  else if (d.susp[k] > .004) h += '<div class="tk ' + (d.susp[k] > .1 ? 'warn' : 'yel') + '">Sospensione −' + Math.max(1, Math.round(d.susp[k] * 100)) + '%</div>';
-  return h;
-}
-function paintCar(root, c, mode){
-  if (!root) return;
-  const key = c.k + '|' + R.rid + '|' + mode;
-  if (root._k !== key){
-    root.innerHTML = '<div class="cvg"><div class="co co0"></div><div class="co co1"></div><div class="co co2"></div><div class="co co3"></div><div class="csv">' + topSvg(c.cls, c.num, false, livOf(c), c.model) + '</div></div>';
-    const sv = $('svg.tv', root);
-    Object.assign(root, {_k: key, _z: $$('[data-z]', root), _t: $$('[data-t]', root), _to: $$('[data-to]', root), _w: $('[data-w]', root), _imp: $('[data-imp]', root), _co: $$('.co', root), _hw: +sv.dataset.hw, _hl: +sv.dataset.hl});
-  }
-  const d = c.dm, tt = c.tt || [80, 80, 80, 80], dmg = mode === 'dmg';
-  root._z.forEach(z => { const s = dmg ? d.dent[+z.dataset.z] : 0; z.setAttribute('fill', s === 2 ? '#FF453A' : s === 1 ? '#FF9F0A' : 'transparent'); z.setAttribute('fill-opacity', s === 2 ? '.7' : '.55'); });
-  const w = root._w, wg = dmg && d.wing; w.setAttribute('fill', wg ? 'none' : dmg && d.aero > .1 ? '#FF453A' : dmg && d.aero > .025 ? '#FF9F0A' : '#45484F'); w.setAttribute('stroke', wg ? '#FF453A' : 'none'); w.setAttribute('stroke-width', '3'); w.setAttribute('stroke-dasharray', wg ? '7 5' : '');
-  root._t.forEach(r => { const k = +r.dataset.t, s = +r.dataset.s, m = tt[k]; r.setAttribute('fill', d.flat[k] ? '#5B1D1D' : dmg ? (d.susp[k] > .1 ? '#FF453A' : d.susp[k] > .004 ? '#FFD60A' : '#3A3C42') : tcol(s === 0 ? m - 3 : s === 1 ? m : m + 4)); });
-  root._to.forEach(r => r.classList.toggle('fl', !!d.flat[+r.dataset.to]));
-  const im = root._imp, age = dmg && d.imp ? R.t - d.imp.t : 1e9;
-  if (age >= 0 && age < 900){ im.style.display = ''; im.setAttribute('transform', 'translate(' + (d.imp.x * root._hw).toFixed(1) + ',' + (d.imp.y * root._hl).toFixed(1) + ')'); im.style.opacity = String(clamp(1 - age / 900, .4, 1)); }
-  else im.style.display = 'none';
-  root._co.forEach((el, k) => { el.innerHTML = coHtml(c, k, mode); });
-}
 function clsBand(){
   return ['HY', 'P2', 'P3', 'GT3', 'GTE'].map(k => { const g = CC.find(x => x[0] === k), n = g ? g[1].length : 0; return '<div class="tvc">' + topSvg(k, '', true) + '<b>' + CLS[k].n + '</b><span>' + n + (n === 1 ? ' auto nel gioco' : ' auto nel gioco') + '</span></div>'; }).join('');
 }
 
-// ---------- pagina auto ----------
-const AU = {k: -1};
-function auCar(){ let c = R.cars[AU.k]; if (!c || !c.team) c = R.you; AU.k = c.k; return c; }
-function drawAuto(){
-  const c = auCar();
-  $('#auSel').innerHTML = R.cars.filter(x => x.team).map(x => '<button type="button" class="chip" data-au="' + x.k + '" aria-pressed="' + (x.k === c.k) + '"><i style="background:' + CLS[x.cls].col + '"></i><span>#' + x.num + '<span class="hm"> ' + esc(x.model) + '</span> · ' + esc(x.drv) + '</span></button>').join('');
-  if (!c.tt) carTick(c, .1);
-  paintAuto(c);
-}
-function dmgHtml(c){
-  const d = c.dm, ig = integ(d), est = repairEst(d), lE = lapEst(c), l1 = dmgPen(d) * lE, left = Math.max(0, (R.dur - R.t) / lE), tot = l1 * left;
-  const zs = d.dent.map((s, k) => s ? ZN[k] + (s === 2 ? ', pesante' : ', leggero') : '').filter(Boolean);
-  let adv;
-  if (!hasDmg(d)) adv = 'nessun danno, l\'auto è a posto.';
-  else if (d.wing || d.flat.some(Boolean)) adv = 'rientra ai box a fine giro: ' + (d.wing ? 'senza ala posteriore' : 'con una gomma forata') + ' perdi troppo tempo.';
-  else if (tot > est * 1.1) adv = 'conviene riparare alla prossima sosta. I danni costano circa ' + nf(l1, 2) + ' s al giro, ' + Math.round(tot) + ' s fino alla fine; la riparazione circa ' + est + ' s.';
-  else adv = 'non conviene riparare. I danni costano circa ' + nf(l1, 2) + ' s al giro, ' + Math.round(tot) + ' s fino alla fine: meno dei ' + est + ' s della riparazione.';
-  const igc = ig > .9 ? '#30D158' : ig > .7 ? '#FF9F0A' : '#FF453A';
-  return '<div class="dint"><div class="dintn"><span class="lb">Integrità della carrozzeria</span><b style="color:' + igc + '">' + Math.round(ig * 100) + '%</b></div><div class="hbar"><i style="width:' + Math.round(ig * 100) + '%;background:' + igc + '"></i></div></div>' +
-    '<div class="bx"><b>Consiglio dell\'ingegnere:</b> ' + adv + '</div>' +
-    '<dl class="kv dkv">' + [['Zone colpite', zs.length ? zs.join('<br>') : 'nessuna'], ['Aerodinamica', d.aero > .004 ? '−' + Math.max(1, Math.round(d.aero * 100)) + '%' : 'integra'], ['Ala posteriore', d.wing ? '<span class="warn2">staccata</span>' : 'al suo posto'], ['Riparazione ai box', est ? 'circa ' + est + ' s' : 'non serve']].map(r => '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>').join('') + '</dl>';
-}
-function impHtml(c){
-  const l = c.dm.log.slice().reverse();
-  return l.length ? l.map(m => '<li><span class="m">' + hms(m.t) + '</span><p><i class="cdot" style="background:' + (m.sev === 2 ? '#FF453A' : '#FF9F0A') + '"></i>' + (m.sev === 2 ? 'Urto forte' : 'Contatto leggero') + ' in zona ' + ZN[m.zone] + '</p></li>').join('') : '<li><span class="m">–</span><p>Nessun contatto in questa gara.</p></li>';
-}
-function engHtml(c){
-  const C = CLS[c.cls], e = c.eng, h = c.hy;
-  const bar = (v, a, b, ok, col) => '<div class="hbar"><i style="width:' + (clamp((v - a) / (b - a), 0, 1) * 100).toFixed(0) + '%;background:' + (col || (v > ok ? '#FF453A' : '#30D158')) + '"></i></div>';
-  let s = '<div class="mrow"><span>Acqua</span><b>' + Math.round(e.w) + ' °C</b></div>' + bar(e.w, 60, 120, 105) + '<div class="mrow"><span>Olio</span><b>' + Math.round(e.o) + ' °C</b></div>' + bar(e.o, 70, 140, 125);
-  if (C.hy) s += '<h3 class="sub2">Ibrido</h3><div class="mrow"><span>Batteria</span><b>' + Math.round(h.soc * 100) + '%</b></div>' + bar(h.soc, 0, 1, 2, '#64D2FF') +
-    '<div class="mrow"><span>Motore elettrico</span><b class="' + (h.st === 2 ? 'grn' : h.st === 3 ? 'cyn' : '') + '">' + ['non disponibile', 'fermo', 'in spinta', 'in recupero'][h.st] + '</b></div><div class="mrow"><span>Coppia</span><b class="m">' + h.tq + ' Nm</b></div><div class="mrow"><span>Recupero</span><b class="m">' + h.kw + ' kW</b></div><div class="mrow"><span>Temperatura</span><b class="m">' + Math.round(h.mt) + ' °C</b></div>';
-  else s += '<p class="k" style="margin:14px 0 0">Le ' + C.n + ' non hanno il sistema ibrido.</p>';
-  return s;
-}
-function elHtml(c){
-  const e = c.el, rows = [['Controllo trazione', e.tc, e.tcMax], ['Slittamento TC', e.slip, e.slipMax], ['Taglio TC', e.cut, e.cutMax], ['ABS', e.abs, e.absMax], ['Mappa motore', e.map, e.mapMax], ['Migrazione freno', e.mig, e.migMax], ['Barra antirollio ant.', e.arbF, e.arbMax], ['Barra antirollio post.', e.arbR, e.arbMax]];
-  return '<div class="bbias"><span class="k">Ripartizione freni</span><b>' + nf(e.bias * 100, 1) + '% ant.</b></div><div class="elg">' + rows.map(r => '<div class="erow"><span>' + r[0] + '</span><span class="ev">' + (r[2] ? '<b>' + r[1] + '</b> su ' + r[2] : 'non c\'è') + '</span>' + (r[2] ? '<span class="pips" style="--n:' + r[2] + '">' + Array.from({length: r[2]}, (_, k) => '<i' + (k < r[1] ? ' class="on"' : '') + '></i>').join('') + '</span>' : '') + '</div>').join('') + '</div>';
-}
-function brHtml(c){
-  return '<table class="tb"><thead><tr><th></th><th class="r">Freno</th><th class="r">Pastiglie</th><th class="r">Sosp.</th></tr></thead><tbody>' + [0, 1, 2, 3].map(k => '<tr><td style="white-space:nowrap">' + TYN[k] + '</td><td class="m r">' + Math.round(c.btT[k]) + '°</td><td class="m r">' + Math.round(c.bw[k] * 100) + '%</td><td class="m r">' + (c.dm.susp[k] > .004 ? '<span class="red">−' + Math.max(1, Math.round(c.dm.susp[k] * 100)) + '%</span>' : 'ok') + '</td></tr>').join('') + '</tbody></table>';
-}
-function paintEnergy(c){
-  const C = CLS[c.cls], need = needOf(c), lapsE = c.e / need, lapsRace = Math.max(0, (R.dur - R.t) / lapEst(c)), k = boxIn(c), kL = R.T.L / 7004;
-  const ring = (id, f) => { $('#' + id).style.strokeDashoffset = (314.16 * (1 - clamp(f, 0, 1))).toFixed(1); };
-  ring('aRE', c.e); $('#aVE').textContent = Math.round(c.e * 100) + '%'; $('#aLE').textContent = C.ve ? 'Energia virtuale' : 'Carburante';
-  if (C.ve){ ring('aRF', c.fuel / C.tank); $('#aVF').textContent = Math.round(c.fuel) + ' L'; $('#aLF').textContent = 'Carburante'; }
-  else { const tot = c.stintLaps + lapsE; ring('aRF', c.stintLaps / Math.max(1, tot)); $('#aVF').textContent = c.stintLaps; $('#aLF').textContent = 'giri di stint su ' + Math.round(tot); }
-  $('#aStint').textContent = 'Stint ' + c.stint + ' · ' + Math.round((R.t - c.stintT0) / 60) + ' min';
-  const h5 = c.hist.filter(x => !x.out).slice(-5), avgU = h5.length ? h5.reduce((a, x) => a + x.used, 0) / h5.length : need, avgF = h5.length ? h5.reduce((a, x) => a + x.fu, 0) / h5.length : C.fuelL * kL;
-  const stops = c.fin ? 0 : Math.max(0, Math.ceil((lapsRace - lapsE) / Math.floor(1 / need) - .02));
-  const rows = [['Consumo medio, ultimi giri', C.ve ? nf(avgU * 100, 2) + '% al giro' : nf(avgF, 2) + ' L al giro'], ['Giri con quello che resta', nf(lapsE, 1)], ['Giri alla fine, circa', String(Math.round(lapsRace))], ['Soste ancora da fare', String(stops)]];
-  if (C.ve) rows.push(['Carburante nel serbatoio', nf(c.fuel, 1) + ' L']);
-  $('#aKv').innerHTML = rows.map(r => '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>').join('');
-  const nt = c.tset + 1 >= c.tyreSt, sw = c.team && c.stint % 2 === 0;
-  $('#aBox').textContent = c.fin ? '–' : lapsRace <= k + .3 ? 'Non serve' : 'Giro ' + (c.lap + k);
-  $('#aNext').innerHTML = c.fin ? 'Gara finita.' : lapsRace <= k + .3 ? 'Con questa ' + (C.ve ? "energia" : 'benzina') + ' arrivi alla bandiera a scacchi.' : ('<b>' + (k <= 1 ? 'Rientra a fine giro.' : 'Tra ' + k + ' giri.') + '</b> ' + (nt ? 'Gomme nuove' : 'Stesse gomme') + ', ' + (C.ve ? "energia" : 'carburante') + ' fino al ' + Math.round(Math.min(1, (lapsRace - k + 1) * need * 1.03 + need * .4) * 100) + '%' + ((sw ? ', entra ' + c.drvs[(c.di + 1) % c.drvs.length] : ', resta ' + c.drv) + '.').replace(/\.\.$/, '.'));
-}
-function paintAuto(c){
-  const C = CLS[c.cls], d = c.dm;
-  if (tab === 'gomme'){
-    $('#auSub').textContent = '#' + c.num + ' ' + c.model + ' · ' + c.drv + (c.pit > 0 ? ' · ai box' : '') + ' · dati simulati';
-    $('#auCmp').textContent = 'Mescola media · ' + (c.tyreAge ? giri(c.tyreAge) : 'nuove');
-    paintCar($('#auCar'), c, 'big');
-    const aw = (c.wear[0] + c.wear[1] + c.wear[2] + c.wear[3]) / 4, ty = $('#tyAvg');
-    ty.textContent = Math.round(aw * 100) + '%'; ty.style.color = aw > .6 ? '#fff' : aw > .4 ? '#FFD60A' : '#FF453A';
-    $('#tyAge').textContent = (c.tyreAge ? giri(c.tyreAge) + ' su queste gomme' : 'Gomme nuove') + ' · alla prossima sosta ' + (c.tset + 1 >= c.tyreSt ? 'si cambiano' : 'restano');
-    $('#auBr').innerHTML = brHtml(c);
-  } else if (tab === 'danni'){
-    const st = !hasDmg(d) ? ['ok', 'Nessun danno'] : heavy(d) ? ['hv', 'Danni pesanti'] : ['lt', 'Danni leggeri'], s = $('#auStat');
-    s.className = 'dstat ' + st[0]; s.textContent = st[1];
-    paintCar($('#dmCar'), c, 'dmg');
-    $('#auDmg').innerHTML = dmgHtml(c); $('#auImp').innerHTML = impHtml(c);
-  } else if (tab === 'energia') paintEnergy(c);
-  else if (tab === 'motore'){ $('#auEng').innerHTML = engHtml(c); $('#auEl').innerHTML = elHtml(c); }
-}
-function drawG(c){
-  const bx = $('#gBox'), cv = $('#gCv'), W = bx.clientWidth; if (!W || !c.gt) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.round(W * dpr);
-  if (cv.width !== px){ cv.width = px; cv.height = px; }
-  const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, W);
-  const cx = W / 2, cy = W / 2, R0 = W / 2 - 26, gm = 3.6, s = R0 / gm;
-  x.strokeStyle = '#2C2D33'; x.lineWidth = 1; x.fillStyle = '#9AA1AB'; x.font = '14px Inter, sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle';
-  for (let g = 1; g <= 3; g++){ x.beginPath(); x.arc(cx, cy, g * s, 0, Math.PI * 2); x.stroke(); x.fillText(g + ' g', cx + 4, cy - g * s + 10); }
-  x.beginPath(); x.moveTo(cx - R0, cy); x.lineTo(cx + R0, cy); x.moveTo(cx, cy - R0); x.lineTo(cx, cy + R0); x.stroke();
-  x.textAlign = 'center'; x.fillText('Frenata', cx, 11); x.fillText('Accelerazione', cx, W - 11);
-  x.save(); x.translate(11, cy); x.rotate(-Math.PI / 2); x.fillText('Sinistra', 0, 0); x.restore();
-  x.save(); x.translate(W - 11, cy); x.rotate(Math.PI / 2); x.fillText('Destra', 0, 0); x.restore();
-  const pt = q => [cx - clamp(q[0], -gm, gm) * s, cy + clamp(q[1], -gm, gm) * s];
-  const tr = c.gt;
-  for (let k = 1; k < tr.length; k++){ const a = pt(tr[k - 1]), b = pt(tr[k]); x.strokeStyle = 'rgba(255,255,255,' + (k / tr.length * .75).toFixed(2) + ')'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
-  const p = pt(tr[tr.length - 1] || [0, 0]);
-  x.fillStyle = '#fff'; x.beginPath(); x.arc(p[0], p[1], 9, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 3; x.stroke();
-}
-
 // ---------- telemetria in diretta (ultimi 20 secondi) ----------
 const TRC = {n: 400, v: new Float32Array(400), th: new Float32Array(400), br: new Float32Array(400), st: new Float32Array(400), h: 0, acc: 0};
-function sampleTrace(dt){
-  TRC.acc = Math.min(1, TRC.acc + dt); if (TRC.acc < .05) return;
-  const c = R.you, T = R.T, p = c.lp || c.prof, inP = c.pit > 0 || c.fin, i = Math.min(T.N - 1, Math.floor(c.fi));
-  while (TRC.acc >= .05){
-    TRC.acc -= .05; const h = TRC.h = (TRC.h + 1) % TRC.n;
-    TRC.v[h] = inP ? 0 : p.v[i] * 3.6 / c.pace; TRC.th[h] = inP ? 0 : p.thr[i]; TRC.br[h] = inP ? 0 : p.brk[i]; TRC.st[h] = inP ? 0 : clamp(Math.atan(3 * T.kap[i]) * 5, -1, 1);
-  }
-}
-function prefillTrace(){
-  const c = R.you, T = R.T, p = c.lp || c.prof, h = {hi: 0};
-  for (let k = 0; k < TRC.n; k++){
-    let tn = (Math.max(0, c.lapT) - (TRC.n - 1 - k) * .05) / c.pace; tn = ((tn % p.T) + p.T) % p.T;
-    const i = Math.min(T.N - 1, Math.floor(idxAt(p, tn, h)));
-    TRC.v[k] = p.v[i] * 3.6 / c.pace; TRC.th[k] = p.thr[i]; TRC.br[k] = p.brk[i]; TRC.st[k] = clamp(Math.atan(3 * T.kap[i]) * 5, -1, 1);
-  }
-  TRC.h = TRC.n - 1; TRC.acc = 0;
-}
 function drawTrace(){
   const bx = $('#trBox'), cv = $('#trCv'), W = bx.clientWidth, H = bx.clientHeight; if (!W || !H) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
-  const n = TRC.n, ml = 38, iw = W - ml - 4, top = 6, ih = H - 12, X = k => ml + k / (n - 1) * iw, vmax = CLS[R.you.cls].vTop;
+  const n = TRC.n, ml = 38, iw = W - ml - 4, top = 6, ih = H - 12, X = k => ml + k / (n - 1) * iw;
+  let vmax = CLS[R.you.cls].vTop || 300; for (let k = 0; k < n; k++) if (TRC.v[k] > vmax) vmax = TRC.v[k] + 10;
   x.strokeStyle = '#26272C'; x.lineWidth = 1; x.fillStyle = '#9AA1AB'; x.font = '13px Inter, sans-serif'; x.textAlign = 'right'; x.textBaseline = 'middle';
   for (const v of [100, 200, 300]){ if (v >= vmax) continue; const y = top + ih - v / vmax * ih; x.beginPath(); x.moveTo(ml, y); x.lineTo(W - 4, y); x.stroke(); x.fillText(String(v), ml - 6, y); }
   const line = (arr, f, col, w, fill) => { x.beginPath(); for (let k = 0; k < n; k++){ const y = f(arr[(TRC.h + 1 + k) % n]); if (k) x.lineTo(X(k), y); else x.moveTo(X(k), y); } if (fill){ x.lineTo(X(n - 1), top + ih); x.lineTo(X(0), top + ih); x.closePath(); x.fillStyle = fill; x.fill(); } else { x.strokeStyle = col; x.lineWidth = w; x.lineJoin = 'round'; x.stroke(); } };
@@ -2077,7 +1043,7 @@ const TABS = {
   volante: [],
   analisi: [['grafici', 'Grafici'], ['curve', 'Curva per curva', 'Curve'], ['settori', 'Settori'], ['errori', 'Micro errori', 'Errori']],
   strategia: [['piano', 'Piano'], ['dati', 'Dati'], ['adesso', 'Adesso']],
-  squadra: [['piloti', 'Piloti'], ['classifica', 'Classifica'], ['sessioni', 'Sessioni'], ['setup', 'Setup']],
+  squadra: [['piloti', 'Piloti'], ['classifica', 'Classifica'], ['sessioni', 'Sessioni']],
   circuiti: [['piste', 'Circuiti'], ['auto', 'Auto'], ['classi', 'Classi']],
   collega: [],
   diretta: []
@@ -2128,18 +1094,20 @@ function route(){
   try { onView(v, t); } catch (e) { console.error(e); }
 }
 function onView(v, t){
+  rlPaint();
+  if (DATA_VIEWS.includes(v) && !R) return;
   if (v === 'live'){
     if (t === 'pilota'){ updPilota(); updPStand(); }
     if (t === 'classifica') updStand();
     if (t === 'mappa'){ drawMap(); updMapSide(); }
-    if (t === 'telemetria'){ drawTrace(); updTele(); drawG(R.you); }
+    if (t === 'telemetria'){ drawTrace(); updTele(); drawG(); }
     if (t === 'radio'){ renderRadio(); UI.radioDirty = false; }
     if (t === 'giri'){ renderLaps(); UI.lapsDirty = false; }
   }
   if (v === 'auto') drawAuto();
-  if (v === 'traiettorie'){ updCList(); open3D(); setCmp(t === 'confronto'); }
-  if (v === 'volante'){ drawVSel(); updVHud(); vDraw(vCar()); drawVStand(); updVInputs(); openWheel(); }
-  if (v === 'analisi'){ drawAnalisi(); if (t === 'errori') drawErr(); }
+  if (v === 'traiettorie'){ sqLoad(); updCList(); open3D(); setCmp(t === 'confronto'); }
+  if (v === 'volante'){ updVHud(); vDraw(); drawVStand(); updVInputs(); openWheel(); }
+  if (v === 'analisi'){ sqLoad(); drawAnalisi(); if (t === 'errori') drawErr(); }
   if (v === 'strategia') drawStrat(false);
   if (v === 'squadra') drawSquad();
   if (v === 'circuiti'){ drawCat(); $('#cFlt').hidden = t === 'classi'; }
@@ -2161,31 +1129,9 @@ function wake(on){
   const fail = () => { WL.on = false; WL.no = true; WL.s = null; updWl(); updTools(); };
   try { navigator.wakeLock.request('screen').then(s => { WL.s = s; s.addEventListener('release', () => { WL.s = null; updWl(); }); updWl(); }).catch(fail); } catch (e) { fail(); }
 }
-function afterRace(){
-  $('#trkSel').value = R.T.id;
-  setHead(); buildChips(); UI.radioDirty = true; UI.lapsDirty = true;
-  AN.cache = {}; SG.inp = null;
-  carTick(R.you, .1);
-  prefillTrace();
-  updHead();
-  if (view) onView(view, tab);
-  if (G3) build3D();
-}
-function setTrack(id){
-  if (!TMETA[id] || !TRK[id]) return;
-  prefs.trk = id; save();
-  startRace(id, 20261207 + hstr(id) % 1000);
-  afterRace();
-}
-
 // ---------- eventi ----------
 function bind(){
   $$('.tab').forEach(x => x.setAttribute('role', 'tabpanel'));
-  const ts = $('#trkSel');
-  ts.innerHTML = Object.keys(TMETA).filter(k => TRK[k]).map(k => '<option value="' + k + '">' + TMETA[k].n + '</option>').join('');
-  ts.addEventListener('change', () => setTrack(ts.value));
-  $$('.dsp button').forEach(b => b.addEventListener('click', () => { prefs.speed = +b.dataset.x; save(); $$('.dsp button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }));
-  $$('.dsp button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.x === prefs.speed)));
   $('#tabsx').addEventListener('keydown', e => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     const a = $$('#tabsx a'), i = a.indexOf(D.activeElement); if (i < 0) return;
@@ -2199,16 +1145,16 @@ function bind(){
   $('#sChips').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; prefs.cls = b.dataset.c; save(); $$('#sChips .chip').forEach(x => x.setAttribute('aria-pressed', String(x === b))); updStand(); });
   const vb = $('#vBtn');
   vb.setAttribute('aria-pressed', String(prefs.voice));
-  vb.addEventListener('click', () => { prefs.voice = !prefs.voice; save(); vb.setAttribute('aria-pressed', String(prefs.voice)); if (prefs.voice){ if (!window.speechSynthesis) { say('info', 'Questo dispositivo non ha la voce: i messaggi restano scritti qui.', true); prefs.voice = false; vb.setAttribute('aria-pressed', 'false'); } else speak('Voce attiva. Ti parlo io durante la gara.'); } else if (window.speechSynthesis) speechSynthesis.cancel(); });
+  vb.addEventListener('click', () => { prefs.voice = !prefs.voice; save(); vb.setAttribute('aria-pressed', String(prefs.voice)); if (prefs.voice){ if (!window.speechSynthesis) { prefs.voice = false; vb.setAttribute('aria-pressed', 'false'); vb.title = 'Questo dispositivo non ha la voce: i messaggi restano scritti qui.'; } else speak('Voce attiva: ti leggo i messaggi dell\'ingegnere.'); } else if (window.speechSynthesis) speechSynthesis.cancel(); });
   $$('.cams').forEach(el => el.addEventListener('click', e => { const b = e.target.closest('[data-cam]'); if (b) setCam(b.dataset.cam); }));
   $$('.cams button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cam === prefs.cam)));
-  $('#cList').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || !G3) return; G3.focus = +b.dataset.k; G3.snap = true; G3.tvi = -1; buildLine3D(); updCList(); if (G3.mode === 'libera') setCam('libera'); });
+  $('#cList').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || !G3 || !R) return; G3.focus = +b.dataset.k; G3.snap = true; G3.tvi = -1; buildLine3D(); updCList(); if (G3.mode === 'libera') setCam('libera'); });
   const ly = $('#lyLine'), ln = $('#lyNames');
   ly.checked = prefs.line; ln.checked = prefs.names;
   ly.addEventListener('change', () => { prefs.line = ly.checked; save(); if (G3) buildLine3D(); });
   ln.addEventListener('change', () => { prefs.names = ln.checked; save(); updMarks(); });
   $$('#lyCol button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.c === prefs.col)); b.addEventListener('click', () => { prefs.col = b.dataset.c; save(); $$('#lyCol button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (G3) buildLine3D(); }); });
-  const pick = (a, b) => { AN.a = a; AN.b = b; if (view === 'analisi') drawAnalisi(); if (G3 && G3.cmp.on) setCmp(true); else anaPrep(); };
+  const pick = (a, b) => { AN.a = a; AN.b = b; if (!R) return; if (view === 'analisi') drawAnalisi(); if (G3 && G3.cmp.on) setCmp(true); else anaPrep(); };
   $('#aA').addEventListener('change', e => pick(e.target.value, AN.b)); $('#aB').addEventListener('change', e => pick(AN.a, e.target.value));
   $('#c3A').addEventListener('change', e => pick(e.target.value, AN.b)); $('#c3B').addEventListener('change', e => pick(AN.a, e.target.value));
   $('#c3P').addEventListener('click', () => { if (!G3) return; const c = G3.cmp; c.play = !c.play; $('#c3P').setAttribute('aria-label', c.play ? 'Pausa' : 'Riproduci'); $('#c3P').innerHTML = c.play ? '<svg viewBox="0 0 18 18"><rect x="3" y="2" width="4" height="14" rx="1"/><rect x="11" y="2" width="4" height="14" rx="1"/></svg>' : '<svg viewBox="0 0 18 18"><path d="M4 2.5v13l11-6.5z"/></svg>'; });
@@ -2221,20 +1167,18 @@ function bind(){
   $('#sDur').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; $('#stH').value = b.dataset.h; SG.sel = -1; drawStrat(false); });
   $('#sReset').addEventListener('click', () => drawStrat(true));
   $('#sCmp').addEventListener('click', e => { const tr = e.target.closest('tr[data-k]'); if (!tr) return; SG.sel = +tr.dataset.k; drawStrat(false); });
+  $('#qDrv').addEventListener('click', e => { const a = e.target.closest('[data-sq]'); if (a) rlSelect(+a.dataset.sq, true); });
   $('#qCls').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; prefs.qc = b.dataset.q; save(); drawSquad(); });
   const cq = $('#cQ'); cq.value = prefs.q;
   cq.addEventListener('input', () => { prefs.q = cq.value; save(); drawCat(); });
   $('#cF').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; prefs.cf = b.dataset.f; save(); drawCat(); });
-  $('#cT').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; if (R.T.id !== b.dataset.t) setTrack(b.dataset.t); location.hash = '#live-mappa'; });
-  $('#auSel').addEventListener('click', e => { const b = e.target.closest('[data-au]'); if (!b) return; AU.k = +b.dataset.au; drawAuto(); });
   tmBind();
-  $('#drSel').addEventListener('click', e => { const b = e.target.closest('[data-dr]'); if (!b) return; DR.did = +b.dataset.dr; drChips(); drConnect(); });
-  $('#vSel').addEventListener('click', e => { const b = e.target.closest('[data-vk]'); if (!b) return; VW.k = +b.dataset.vk; drawVSel(); updVHud(); vDraw(vCar()); drawVStand(); });
+  $('#drSel').addEventListener('click', e => { const b = e.target.closest('[data-dr]'); if (!b) return; rlSelect(+b.dataset.dr, true); drChips(); drDraw(); });
   $('#vScl').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; VW.scl = b.dataset.s; drawVStand(); });
   $('#eScope').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; ER.scope = b.dataset.s; ER.sel = -1; drawErr(); });
   $('#eList').addEventListener('click', e => { const b = e.target.closest('[data-ci]'); if (!b) return; ER.sel = +b.dataset.ci; drawErr(); });
   $('#eMap').addEventListener('click', e => { const g = e.target.closest('[data-ci]'); if (!g) return; ER.sel = +g.dataset.ci; drawErr(); });
-  let et = 0; const ero = new ResizeObserver(() => { clearTimeout(et); et = setTimeout(() => { if (view === 'analisi' && tab === 'errori') drawErr(); }, 120); }); ero.observe($('#eMapB')); ero.observe($('#eTr'));
+  let et = 0; const ero = new ResizeObserver(() => { clearTimeout(et); et = setTimeout(() => { if (R && view === 'analisi' && tab === 'errori') drawErr(); }, 120); }); ero.observe($('#eMapB')); ero.observe($('#eTr'));
   const sh = $('#more'), mb = $('#moreBtn');
   const openSh = o => { sh.hidden = !o; mb.setAttribute('aria-expanded', String(o)); if (o){ const a = $('a', sh); if (a) a.focus(); } };
   mb.addEventListener('click', () => openSh(sh.hidden));
@@ -2242,44 +1186,41 @@ function bind(){
   D.addEventListener('keydown', e => { if (e.key === 'Escape' && !sh.hidden) openSh(false); });
   window.addEventListener('hashchange', route);
   new ResizeObserver(fitBars).observe($('.sub'));
-  new ResizeObserver(() => { if (view === 'live' && tab === 'telemetria') drawTrace(); }).observe($('#trBox'));
-  new ResizeObserver(() => { if (view === 'live' && tab === 'mappa') drawMap(); }).observe($('#mBox'));
-  let rt = 0; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (view === 'analisi' && AN.d){ if (tab === 'grafici') drawCharts(); if (tab === 'curve') drawAMap(); setCur(AN.cur); } }, 120); });
+  new ResizeObserver(() => { if (R && view === 'live' && tab === 'telemetria') drawTrace(); }).observe($('#trBox'));
+  new ResizeObserver(() => { if (R && view === 'live' && tab === 'mappa') drawMap(); }).observe($('#mBox'));
+  let rt = 0; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (R && view === 'analisi' && AN.d){ if (tab === 'grafici') drawCharts(); if (tab === 'curve') drawAMap(); setCur(AN.cur); } }, 120); });
   ro.observe($('#aCh')); ro.observe($('#aMapB'));
 }
 
 // ---------- ciclo principale ----------
-let last = 0, tUi = 0, tSt = 0, tChk = 0, t3 = 0, t3f = 0, tTr = 0, tAp = 0, tHd = 0, tCt = 0, tV = 0;
+let last = 0, tUi = 0, tSt = 0, t3 = 0, t3f = 0, tTr = 0, tAp = 0, tHd = 0, tV = 0;
 function loop(now){
   try {
     if (!last) last = now;
     let dt = (now - last) / 1000; last = now; if (dt > .25) dt = .25;
-    const sim = dt * prefs.speed;
-    let left = sim; while (left > 1e-6){ const h = Math.min(.1, left); stepRace(h); left -= h; }
-    tChk += sim; if (tChk > 2){ tChk = 0; liveChecks(); }
-    if (R.done && R.t - R.doneT > 25){ startRace(R.T.id, R.seed + 101); afterRace(); }
-    tUi += dt; tSt += dt; t3 += dt; tTr += dt; tHd += dt; tCt += dt;
-    sampleTrace(dt);
-    if (tCt > .1){ const s = tCt * prefs.speed; carTick(R.you, s); if (view === 'auto'){ const ac = auCar(); if (ac !== R.you) carTick(ac, s); } if (view === 'volante'){ const vc = vCar(); if (vc !== R.you) carTick(vc, s); } tCt = 0; }
+    tUi += dt; tSt += dt; t3 += dt; tTr += dt; tHd += dt;
     if (tHd > .5){ updHead(); tHd = 0; }
-    if (view === 'live'){
-      if (tab === 'pilota'){ if (tUi > .1){ updPilota(); tUi = 0; } if (tSt > 1){ updPStand(); tSt = 0; } }
-      else if (tab === 'classifica' && tSt > .5){ updStand(); tSt = 0; }
-      else if (tab === 'mappa'){ moveMap(); if (tSt > .5){ updMapSide(); tSt = 0; } }
-      else if (tab === 'telemetria'){ if (tTr > .05){ drawTrace(); tTr = 0; } if (tUi > .1){ updTele(); drawG(R.you); tUi = 0; } }
-      else if (tab === 'radio' && UI.radioDirty){ renderRadio(); UI.radioDirty = false; }
-      else if (tab === 'giri' && UI.lapsDirty){ renderLaps(); UI.lapsDirty = false; }
-    }
-    if (view === 'auto'){ tAp += dt; if (tAp > .3){ paintAuto(auCar()); tAp = 0; } }
-    if (view === 'traiettorie' && G3){
-      t3f += dt; if (!G3.small || t3f >= 1 / 32){ frame3D(t3f); t3f = 0; }
-      if (t3 > .25){ upd3DHud(); updCmpUi(); updMarks(); t3 = 0; }
-      if (tSt > 1){ updCList(); tSt = 0; }
-    }
-    if (view === 'volante'){
-      if (WH.ready){ t3f += dt; if (!WH.small || t3f >= 1 / 32){ frameWheel(t3f, now); t3f = 0; } }
-      tV += dt; if (tV > .1){ vDraw(vCar()); updVInputs(); tV = 0; }
-      if (t3 > .5){ updVHud(); drawVStand(); t3 = 0; }
+    if (R){
+      rlTick(dt);
+      if (view === 'live'){
+        if (tab === 'pilota'){ if (tUi > .1){ updPilota(); tUi = 0; } if (tSt > 1){ updPStand(); tSt = 0; } }
+        else if (tab === 'classifica' && tSt > .5){ updStand(); tSt = 0; }
+        else if (tab === 'mappa'){ moveMap(); if (tSt > .5){ updMapSide(); tSt = 0; } }
+        else if (tab === 'telemetria'){ if (tTr > .05){ drawTrace(); tTr = 0; } if (tUi > .1){ updTele(); drawG(); tUi = 0; } }
+        else if (tab === 'radio' && UI.radioDirty){ renderRadio(); UI.radioDirty = false; }
+        else if (tab === 'giri' && UI.lapsDirty){ renderLaps(); UI.lapsDirty = false; }
+      }
+      if (view === 'auto'){ tAp += dt; if (tAp > .3){ paintAuto(R.you); tAp = 0; } }
+      if (view === 'traiettorie' && G3){
+        t3f += dt; if (!G3.small || t3f >= 1 / 32){ frame3D(t3f); t3f = 0; }
+        if (t3 > .25){ upd3DHud(); updCmpUi(); updMarks(); t3 = 0; }
+        if (tSt > 1){ updCList(); tSt = 0; }
+      }
+      if (view === 'volante'){
+        if (WH.ready){ t3f += dt; if (!WH.small || t3f >= 1 / 32){ frameWheel(t3f, now); t3f = 0; } }
+        tV += dt; if (tV > .1){ vDraw(); updVInputs(); tV = 0; }
+        if (t3 > .5){ updVHud(); drawVStand(); t3 = 0; }
+      }
     }
     if (view === 'strategia' && tab === 'adesso' && tSt > 1){ updStratNow(); tSt = 0; }
   } catch (e) { console.error(e); }
@@ -2308,9 +1249,11 @@ async function tmApi(path, body){
   return j;
 }
 async function tmInit(){
+  RL.pid = prefs.pid || 0; RL.manual = !!RL.pid;
   await tmStart();
   TM.ready = true;
-  if (view === 'diretta') drOpen();
+  rlEnsure();
+  if (view) onView(view, tab);
 }
 // apre il codice salvato (o appena scritto): torna falso se il codice non vale più
 async function tmOpen(code){
@@ -2329,8 +1272,8 @@ async function tmStart(){
   if (g.code){ try { if (!(await tmOpen(g.code))) TM.msg = 'Il codice non vale più: chiedi quello nuovo all\'ingegnere.'; } catch (e) { TM.code = g.code; TM.msg = e.message; } }
   tmDraw();
   setInterval(() => {
-    if (!TM.code || TM.busy || !(view === 'collega' || view === 'diretta')) return;
-    tmLoad().then(() => { if (view === 'collega') tmDraw(); else if (view === 'diretta'){ if (!TM.code || (!DR.did && TM.drv.length)) drOpen(); else drChips(); } });
+    if (!TM.code || TM.busy || D.hidden) return;
+    tmLoad().then(() => { rlEnsure(); if (view === 'collega') tmDraw(); else if (view === 'diretta') drOpen(); else if (view === 'squadra') drawSquad(); });
   }, 10000);
 }
 async function tmLoad(){
@@ -2401,10 +1344,10 @@ function tmBind(){
   const box = $('#tmBox'); if (!box) return;
   box.addEventListener('submit', e => {
     e.preventDefault(); const f = e.target, v = n => (f.elements[n] ? f.elements[n].value.trim() : '');
-    if (f.id === 'tmJoin') tmDo(async () => { TM.owner = ''; if (!(await tmOpen(v('code')))) TM.msg = 'Codice sbagliato: controlla di averlo scritto bene.'; });
+    if (f.id === 'tmJoin') tmDo(async () => { TM.owner = ''; if (!(await tmOpen(v('code')))) TM.msg = 'Codice sbagliato: controlla di averlo scritto bene.'; rlEnsure(); });
   });
   box.addEventListener('click', e => {
-    const a = e.target.closest('a[data-drv]'); if (a){ DR.did = +a.dataset.drv; return; }
+    const a = e.target.closest('a[data-drv]'); if (a){ rlSelect(+a.dataset.drv, true); return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.mode){ TM.mode = b.dataset.mode; TM.msg = ''; tmDraw(); const i = box.querySelector('form input'); if (i && TM.mode === 'pilota') i.focus(); return; }
     if (b.dataset.share != null){
@@ -2414,10 +1357,10 @@ function tmBind(){
       return;
     }
     if (b.dataset.copy != null){ tmCopy(b.dataset.copy, () => { b.textContent = 'Copiato'; }); return; }
-    if (b.id === 'tmNewG') return tmDo(async () => { const j = await tmApi('api/garage'); TM.code = j.code; TM.owner = j.owner; TM.own = true; TM.drv = []; TM.mode = 'ingegnere'; tmSave(); });
+    if (b.id === 'tmNewG') return tmDo(async () => { const j = await tmApi('api/garage'); TM.code = j.code; TM.owner = j.owner; TM.own = true; TM.drv = []; TM.mode = 'ingegnere'; tmSave(); rlEnsure(); });
     if (b.id === 'tmOut'){
       if (!TM.out){ TM.out = 1; tmDraw(); setTimeout(() => { if (TM.out){ TM.out = 0; tmDraw(); } }, 5000); return; }
-      TM.out = 0; TM.code = ''; TM.owner = ''; TM.own = false; TM.drv = []; DR.did = 0; tmSave(); tmDraw(); return;
+      TM.out = 0; TM.code = ''; TM.owner = ''; TM.own = false; TM.drv = []; prefs.pid = 0; save(); tmSave(); rlStop(); tmDraw(); return;
     }
     if (b.id === 'tmNewC'){
       if (!TM.nc){ TM.nc = 1; tmDraw(); setTimeout(() => { if (TM.nc){ TM.nc = 0; tmDraw(); } }, 6000); return; }
@@ -2429,12 +1372,13 @@ function tmBind(){
     TM.del = -1; return tmDo(async () => {
       const r = await fetch('api/pilots/' + id, {method: 'DELETE', headers: {'content-type': 'application/json'}, body: JSON.stringify({code: TM.code, owner: TM.owner})});
       if (!r.ok) throw new Error('Il server non risponde (' + r.status + ').');
-      TM.ok = d.name + ' ' + 'tolto, con i suoi giri.'; await tmLoad();
+      TM.ok = d.name + ' ' + 'tolto, con i suoi giri.'; await tmLoad(); rlEnsure();
     });
   });
 }
 // ---------- diretta: i dati veri di LMU che il programma del PC manda al sito, per chi ha il codice ----------
-const DR = {ws: null, did: 0, s: null, stand: null, online: false, ts: 0, wait: 1000, timer: 0, open: false, got: false};
+// Usa lo stesso collegamento delle altre pagine (RL): il pilota scelto qui è quello di tutto il sito.
+const DR = {open: false};
 const dv = v => typeof v === 'number' && isFinite(v);
 const dn = (v, d, u) => dv(v) ? nf(v, d || 0) + (u || '') : '–';
 function drOpen(){
@@ -2442,46 +1386,25 @@ function drOpen(){
   if (!TM.ready){ drMsg('Mi collego al server…'); return; }
   if (!TM.on){ $('#drSel').innerHTML = ''; drMsg('La diretta funziona dal sito di LMU Lab, con il server acceso.'); return; }
   if (!TM.code){ $('#drSel').innerHTML = ''; drMsgH('Per vedere la diretta scrivi il codice nella pagina <a href="#collega">Pilota e ingegnere</a>.'); return; }
-  if (!TM.drv.length){ DR.did = 0; $('#drSel').innerHTML = ''; drMsg('Nessun pilota ancora: appena un pilota scrive il codice nel programma, compare qui.'); return; }
-  // chi guardare: quello scelto, se no chi è in pista, se no chi ha il PC acceso
-  if (!DR.did || !TM.drv.some(d => d.id === DR.did)){ const l = TM.drv.find(d => d.live && d.live.connected) || TM.drv.find(d => d.online) || TM.drv[0]; DR.did = l.id; }
-  drChips(); drConnect();
+  if (!TM.drv.length){ $('#drSel').innerHTML = ''; drMsg('Nessun pilota ancora: appena un pilota scrive il codice nel programma, compare qui.'); return; }
+  rlEnsure();
+  drChips(); drDraw();
 }
-function drClose(){ DR.open = false; clearTimeout(DR.timer); if (DR.ws){ try { DR.ws.onclose = null; DR.ws.close(); } catch (e) {} DR.ws = null; } }
+function drClose(){ DR.open = false; }
 function drMsg(t){ $('#drBody').hidden = true; const m = $('#drMsg'); m.hidden = false; m.textContent = t; }
 function drMsgH(h){ $('#drBody').hidden = true; const m = $('#drMsg'); m.hidden = false; m.innerHTML = h; }
 function drChips(){
-  $('#drSel').innerHTML = TM.drv.map(d => '<button type="button" class="chip" data-dr="' + d.id + '" aria-pressed="' + (d.id === DR.did) + '"><i style="background:' + (d.live ? '#30D158' : d.online ? '#FFD60A' : '#55585F') + '"></i>' + esc(d.name) + '</button>').join('');
-}
-function drConnect(){
-  clearTimeout(DR.timer);
-  if (DR.ws){ try { DR.ws.onclose = null; DR.ws.close(); } catch (e) {} }
-  DR.s = null; DR.stand = null; DR.online = false; DR.got = false;
-  drMsg('Mi collego alla diretta…');
-  let ws;
-  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/view?c=' + encodeURIComponent(TM.code) + '&p=' + DR.did); } catch (e) { drMsg('Il browser non riesce ad aprire la diretta.'); return; }
-  DR.ws = ws;
-  ws.onmessage = e => {
-    let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-    if (m.t === 'hello'){ DR.got = true; DR.online = m.online; DR.s = m.s; DR.stand = m.stand; DR.wait = 1000; drDraw(); }
-    else if (m.t === 'live' && m.d === DR.did){ DR.online = true; DR.s = m.s; if (m.stand) DR.stand = m.stand; DR.ts = Date.now(); drDraw(); }
-    else if (m.t === 'agent' && m.d === DR.did){ DR.online = m.on; if (!m.on) DR.s = null; drDraw(); }
-  };
-  ws.onclose = async () => {
-    DR.ws = null; if (!DR.open) return;
-    // senza risposta: forse il codice è cambiato o il pilota è stato tolto
-    if (!DR.got){ await tmLoad(); if (!TM.code || !TM.drv.some(d => d.id === DR.did)){ drOpen(); return; } }
-    drMsg('Diretta interrotta: mi ricollego…'); DR.timer = setTimeout(drConnect, DR.wait); DR.wait = Math.min(DR.wait * 2, 20000);
-  };
+  $('#drSel').innerHTML = TM.drv.map(d => '<button type="button" class="chip" data-dr="' + d.id + '" aria-pressed="' + (d.id === RL.pid) + '"><i style="background:' + (d.live && d.live.connected ? '#30D158' : d.online ? '#FFD60A' : '#55585F') + '"></i>' + esc(d.name) + '</button>').join('');
 }
 const drBar = (v, col) => '<div class="hbar"><i style="width:' + (dv(v) ? Math.round(clamp(v, 0, 1) * 100) : 0) + '%;background:' + col + '"></i></div>';
 const drSes = s => { const n = s.session; return typeof n !== 'number' ? (s.sessionName || '') : n === 0 ? 'Test' : n <= 4 ? 'Prove libere' : n <= 8 ? 'Qualifica' : n === 9 ? 'Warm-up' : n <= 13 ? 'Gara' : (s.sessionName || ''); };
 const drKV = (k, v, c) => '<div><span class="lb2">' + k + '</span><b' + (c ? ' style="color:' + c + '"' : '') + '>' + v + '</b></div>';
 function drDraw(){
-  if (!DR.open || view !== 'diretta') return;
-  const d = TM.drv.find(x => x.id === DR.did), name = d ? d.name : '';
-  const s = DR.s;
-  if (!DR.online){ drMsg((name ? name + ' · ' : '') + 'Il programma sul PC non è acceso o non è collegato alla squadra.'); return; }
+  if (!DR.open || view !== 'diretta' || !TM.code || !TM.drv.length) return;
+  const d = TM.drv.find(x => x.id === RL.pid), name = d ? d.name : '';
+  const s = RL.s;
+  if (!RL.got){ drMsg((name ? name + ' · ' : '') + 'Mi collego alla diretta…'); return; }
+  if (!RL.online){ drMsg((name ? name + ' · ' : '') + 'Il programma sul PC non è acceso o non è collegato.'); return; }
   if (!s || !s.connected){ drMsg((name ? name + ' · ' : '') + 'Programma acceso, in attesa del gioco'); return; }
   $('#drMsg').hidden = true; $('#drBody').hidden = false;
   const fl = s.underYellow ? 'Bandiera gialla' : '';
@@ -2498,19 +1421,961 @@ function drDraw(){
     '<div class="rb"><i style="clip-path:inset(0 ' + (100 - Math.round(rpmF * 100)) + '% 0 0)"></i></div><span class="lb2 m">' + dn(s.rpm) + ' giri/min</span>' +
     '<div class="ped"><span class="lb2">Gas</span>' + drBar(s.thr, 'var(--grn)') + '<span class="lb2">Freno</span>' + drBar(s.brk, 'var(--red)') + '<span class="lb2">Sterzo</span><div class="hbar drst"><i style="' + (st < 0 ? 'left:' + (50 - w) + '%' : 'left:50%') + ';width:' + w + '%"></i></div></div>' +
     '<div class="drtags">' + (s.tcOn ? '<span>TC</span>' : '') + (s.absOn ? '<span>ABS</span>' : '') + (s.limiter ? '<span class="b">Limitatore</span>' : '') + '</div>';
-  const W = s.wheels || [], TN = ['Ant. sx', 'Ant. dx', 'Post. sx', 'Post. dx'];
+  const W = s.wheels || [];
   $('#drTyre').innerHTML = '<div class="drty">' + [0, 1, 2, 3].map(k => { const t = W[k] || {}, tt = t.temp || [], m = tt.length ? (tt[0] + tt[1] + tt[2]) / 3 : NaN;
-    return '<div class="tq"><span class="lb2">' + TN[k] + (dv(t.wear) ? ' · ' + Math.round(t.wear) + '%' : '') + '</span><b style="color:' + (dv(m) ? tcol(m) : '#fff') + '">' + dn(m, 0, '°') + '</b><div class="drz">' + tt.map(x => '<i style="background:' + tcol(x) + '">' + Math.round(x) + '</i>').join('') + '</div><span class="lb2">' + dn(t.press, 0, ' kPa') + (dv(t.brake) ? ' · freno ' + Math.round(t.brake) + '°' : '') + (t.flat ? ' · forata' : '') + '</span></div>'; }).join('') + '</div>' +
+    return '<div class="tq"><span class="lb2">' + TYN[k] + (dv(t.wear) ? ' · ' + Math.round(t.wear) + '%' : '') + '</span><b style="color:' + (dv(m) ? tcol(m) : '#fff') + '">' + dn(m, 0, '°') + '</b><div class="drz">' + tt.map(x => '<i style="background:' + tcol(x) + '">' + Math.round(x) + '</i>').join('') + '</div><span class="lb2">' + dn(t.press, 0, ' kPa') + (dv(t.brake) ? ' · freno ' + Math.round(t.brake) + '°' : '') + (t.flat ? ' · forata' : '') + '</span></div>'; }).join('') + '</div>' +
     '<span class="lb2">Mescole: ' + esc(s.compF || '–') + ' / ' + esc(s.compR || '–') + '</span>';
   const S = s.strategy || {};
   $('#drEn').innerHTML = '<div class="drg2">' + drKV('Benzina', dn(s.fuel, 1, ' L') + (dv(s.fuelCap) ? ' / ' + Math.round(s.fuelCap) : '')) + drKV('Energia virtuale', dn(s.ve, 1, '%')) + drKV('Batteria', dn(s.soc, 0, '%')) + drKV('Giri che restano', dn(S.lapsLeft, 1)) + '</div>' +
     '<div class="drg2">' + drKV('Al giro', dv(S.vePerLap) && S.vePerLap > 0 ? nf(S.vePerLap, 2) + '% energia' : dn(S.fuelPerLap, 2, ' L')) + drKV('Box al giro', S.pitLap ? String(S.pitLap) : '–') + drKV('Soste ancora', S.stops != null ? String(S.stops) : '–') + drKV('Da aggiungere', dn(S.fuelToAdd, 1, ' L')) + '</div>';
   $('#drEl').innerHTML = '<div class="drg3">' + drKV('TC', dv(s.tc) ? s.tc + (s.tcMax ? '/' + s.tcMax : '') : '–') + drKV('Taglio TC', dn(s.tcCut)) + drKV('ABS', dv(s.abs) ? s.abs + (s.absMax ? '/' + s.absMax : '') : '–') + drKV('Mappa', dn(s.map)) + drKV('Freni', dn(s.bias, 1, '%')) + drKV('Migrazione', dn(s.migration)) + '</div>' +
     '<div class="drg3">' + drKV('Acqua', dn(s.water, 0, '°'), s.overheat ? '#FF453A' : '') + drKV('Olio', dn(s.oil, 0, '°')) + drKV('Danni', (s.dents || []).filter(x => x > 0).length ? (s.dents.filter(x => x > 0).length + " zone") : "nessuno") + drKV('Aria', dn(s.ambient, 0, '°')) + drKV('Asfalto', dn(s.trackTemp, 0, '°')) + drKV('Pioggia', dn((s.rain || 0) * 100, 0, '%')) + '</div>';
-  const st2 = DR.stand || [];
+  const st2 = RL.stand || [];
   $('#drStand').innerHTML = st2.length ? st2.slice(0, 40).map(r => '<li class="' + (r.me ? 'me' : '') + '"><span class="m">' + r.pos + '</span><span class="nm">' + esc(r.name) + ' <small>' + esc(r.cls || '') + '</small></span><span class="m g">' + (r.pit ? "box" : r.pos === 1 ? '' : r.lapsLeader > 0 ? '+' + r.lapsLeader + ' g' : dv(r.gapLeader) ? '+' + nf(r.gapLeader, 1) : '') + '</span><span class="m l">' + lt(r.last) + '</span></li>').join('') : '<li><span></span><span class="nm">Classifica non ancora arrivata</span></li>';
   const al = (s.alerts || []).slice(-6).reverse();
   $('#drAl').innerHTML = al.length ? al.map(a => '<li class="' + esc(a.level || '') + '"><span class="m">' + esc(a.t || '') + '</span>' + esc(a.text || '') + '</li>').join('') : '<li>Nessun messaggio</li>';
+}
+// ---------- dati veri: il pilota scelto, la sua sessione, la pista disegnata dal gioco ----------
+// Un solo collegamento al server per il pilota che si guarda: ci lavorano tutte le pagine.
+// I dati arrivano a pacchetti (di solito uno al secondo): il sito li riproduce con un piccolo ritardo,
+// così auto, pedali e volante si muovono fluidi.
+const RL = {pid: 0, manual: false, ws: null, got: false, wait: 1000, timer: 0, online: false,
+  s: null, sAt: 0, stand: [], c: [], cAt: 0, delay: 1250, drT: 0,
+  track: '', trackWant: '', trackBusy: false, trackMiss: 0,
+  laps: [], lapsFor: '', lapsBusy: false, lapsAgain: false, prof: {}, profBusy: {},
+  msgs: [], seenAl: new Set(), yq: [], yi: 0, dq: [], g: [], gm: {lat: 0, brk: 0, lap: -1}, trT: 0, gN: 0, latC: 0, lonC: 0,
+  ps: {speed: 0, gear: 0, thr: 0, brk: 0, steer: 0, rpm: 0, delta: NaN, lat: 0, lon: 0, d: 0}, rid: 0};
+let R = null;
+const DATA_VIEWS = ['live', 'auto', 'traiettorie', 'volante', 'analisi'];
+const rlOn = () => !!(TM.on && TM.code);
+const nn = v => v == null ? NaN : v;
+// classi del gioco -> classi del sito
+const mapCls = s => { s = String(s || '').toLowerCase(); return /hyper|lmh|lmdh/.test(s) ? 'HY' : /p2/.test(s) ? 'P2' : /p3/.test(s) ? 'P3' : /gte/.test(s) ? 'GTE' : 'GT3'; };
+const carModel = s => String(s || '').replace(/#\s*\d+/, '').replace(/:.*$/, '').replace(/\s+/g, ' ').trim();
+const inPista = d => !!(d && d.live && d.live.connected);
+// ---------- chi si guarda ----------
+function rlPick(){
+  // quello scelto a mano; se no chi è in pista, se no chi ha il PC acceso, se no il primo
+  const cur = TM.drv.find(d => d.id === RL.pid);
+  if (cur && (RL.manual || inPista(cur) || !TM.drv.some(inPista))) return cur.id;
+  const l = TM.drv.find(inPista) || TM.drv.find(d => d.online) || TM.drv[0];
+  return l ? l.id : 0;
+}
+function rlSelect(pid, manual){
+  if (manual){ RL.manual = true; prefs.pid = pid; save(); }
+  if (pid === RL.pid && (RL.ws || RL.timer)) return;
+  RL.pid = pid; rlReset(); rlConnect(); rlPaint();
+}
+// dopo ogni aggiornamento della lista dei piloti: collegati a chi va guardato
+function rlEnsure(){
+  if (!rlOn()){ if (RL.pid || RL.ws) rlStop(); else rlPaint(); return; }
+  const pid = rlPick();
+  if (pid !== RL.pid) rlSelect(pid);
+  else if (pid && !RL.ws && !RL.timer) rlConnect();
+  rlPaint();
+}
+function rlStop(){ rlClose(); RL.pid = 0; RL.manual = false; rlReset(); rlPaint(); if (view === 'diretta') drOpen(); }
+function rlReset(){
+  Object.assign(RL, {s: null, stand: [], c: [], online: false, got: false, yq: [], yi: 0, dq: [], g: [], msgs: [], seenAl: new Set(), laps: [], lapsFor: '', prof: {}, trT: 0, wait: 1000});
+  RL.gm = {lat: 0, brk: 0, lap: -1};
+  R = null; RL.rid++;
+  TRC.v.fill(0); TRC.th.fill(0); TRC.br.fill(0); TRC.st.fill(0);
+  AN.a = ''; AN.b = ''; AN.d = null; SG.inp = null; SQ.at = 0; UI.radioDirty = true; UI.lapsDirty = true;
+}
+function rlClose(){ clearTimeout(RL.timer); RL.timer = 0; if (RL.ws){ const w = RL.ws; RL.ws = null; try { w.onclose = null; w.close(); } catch (e) {} } }
+function rlConnect(){
+  rlClose();
+  if (!rlOn() || !RL.pid) return;
+  let ws;
+  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/view?c=' + encodeURIComponent(TM.code) + '&p=' + RL.pid); } catch (e) { return; }
+  RL.ws = ws; RL.got = false;
+  ws.onmessage = e => { if (RL.ws !== ws) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } rlMsg(m); };
+  ws.onclose = async () => {
+    if (RL.ws !== ws) return;
+    RL.ws = null; RL.online = false; R = null; rlPaint();
+    // senza risposta: forse il codice è cambiato o il pilota è stato tolto
+    if (!RL.got){ await tmLoad(); if (!TM.code){ rlStop(); return; } if (!TM.drv.some(d => d.id === RL.pid)){ RL.manual = false; RL.pid = rlPick(); rlReset(); } }
+    if (view === 'diretta') drOpen();
+    RL.timer = setTimeout(() => { RL.timer = 0; rlConnect(); }, RL.wait); RL.wait = Math.min(RL.wait * 2, 20000);
+  };
+}
+function rlMsg(m){
+  if (m.t === 'hello'){ RL.got = true; RL.wait = 1000; RL.online = m.online; if (m.stand) RL.stand = m.stand; if (m.s) rlLive(m.s, null, m.c, m.ms); else rlPaint(); }
+  else if (m.t === 'live' && m.d === RL.pid){ RL.online = true; if (m.stand) RL.stand = m.stand; rlLive(m.s, m.q, m.c, m.ms); }
+  else if (m.t === 'agent' && m.d === RL.pid){ RL.online = m.on; if (!m.on){ RL.s = null; R = null; } rlPaint(); }
+  else if (m.t === 'track' && m.d === RL.pid){ RL.trackMiss = 0; if (RL.s && m.name === RL.s.track && !TC['g:' + m.name]) rlTrack(m.name); }
+  else if (m.t === 'lap' && m.d === RL.pid) rlLaps();
+  if (view === 'diretta' && (m.t !== 'live' || Date.now() - RL.drT > 300)){ RL.drT = Date.now(); drDraw(); }
+}
+// un messaggio dal programma: sessione, campioni a 10 Hz, posizione delle auto
+function rlLive(s, q, c, ms){
+  const prev = RL.s, now = performance.now();
+  RL.s = s; RL.sAt = now;
+  if (ms > 0) RL.delay = clamp(ms + 250, 1100, 16000);
+  if (!s || !s.connected){ R = null; rlPaint(); return; }
+  if (prev && prev.track !== s.track){ RL.prof = {}; RL.laps = []; RL.lapsFor = ''; RL.yq = []; RL.dq = []; }
+  if (q && q.length){ const tl = q[q.length - 1][0]; for (const x of q){ let age = tl - x[0]; if (!(age >= 0 && age < 60)) age = 0; rlSample(x, now - age * 1000); } }
+  if (c){ RL.c = c; RL.cAt = now; }
+  if (s.alerts) for (const a of s.alerts){
+    if (RL.seenAl.has(a.id)) continue;
+    RL.seenAl.add(a.id); RL.msgs.push({t: a.t, k: a.level === 'crit' || a.level === 'warn' ? 'warn' : 'info', tx: a.text}); if (RL.msgs.length > 40) RL.msgs.shift();
+    UI.radioDirty = true; if (prev) speak(a.text);
+  }
+  if (RL.track !== s.track || !TC['g:' + s.track]) rlTrack(s.track);
+  if (RL.lapsFor !== RL.pid + '|' + s.track + '|' + s.lapsCount) rlLaps();
+  rlBuild();
+}
+// campioni a 10 Hz: [tempo, metri nel giro, km/h, gas, freno, sterzo, marcia, giri motore, delta, g laterale, g longitudinale]
+function rlSample(x, t){
+  const yq = RL.yq, lastT = yq.length ? yq[yq.length - 1].t : -1e9;
+  if (t <= lastT) t = lastT + 1;
+  const d = nn(x[1]), dl = nn(x[8]);
+  yq.push({t, d, v: nn(x[2]), th: nn(x[3]), br: nn(x[4]), st: nn(x[5]), g: x[6] || 0, rpm: nn(x[7]), dl, la: nn(x[9]), lo: nn(x[10])});
+  while (yq.length > 2 && yq[0].t < t - 30000) yq.shift();
+  // verso delle forze g: in curva verso dove si sterza, in frenata negativo
+  const st = nn(x[5]), la = nn(x[9]), lo = nn(x[10]), th = nn(x[3]), br = nn(x[4]);
+  if (Math.abs(st) > .05 && Math.abs(la) > .3) RL.latC = clamp(RL.latC + la * st, -50, 50);
+  if ((br > .3 || th > .9) && lo === lo) RL.lonC = clamp(RL.lonC + lo * (th - br), -50, 50);
+  // delta lungo il giro in corso
+  if (d === d){
+    if (RL.dq.length && d < RL.dq[RL.dq.length - 1][0] - 200) RL.dq = [];
+    RL.dq.push([d, dl]); if (RL.dq.length > 4000) RL.dq.shift();
+  }
+}
+// il campione al tempo t (ms del browser), a metà tra i due vicini
+function smpAt(t){
+  const q = RL.yq, n = q.length; if (!n) return null;
+  if (t <= q[0].t) return q[0];
+  if (t >= q[n - 1].t) return q[n - 1];
+  let i = RL.yi; if (!(i < n - 1) || q[i].t > t) i = 0;
+  while (i < n - 2 && q[i + 1].t <= t) i++;
+  RL.yi = i;
+  const a = q[i], b = q[i + 1], f = (t - a.t) / Math.max(1, b.t - a.t), L = R ? R.T.L : 1e9;
+  let dd = b.d - a.d; if (dd < -L / 2) dd += L; if (dd > L / 2) dd -= L;
+  const m = (x, y) => x !== x || y !== y ? (f < .5 ? x : y) : x + (y - x) * f;
+  return {t, d: a.d + dd * f, v: m(a.v, b.v), th: m(a.th, b.th), br: m(a.br, b.br), st: m(a.st, b.st), g: f < .5 ? a.g : b.g, rpm: m(a.rpm, b.rpm), dl: m(a.dl, b.dl), la: m(a.la, b.la), lo: m(a.lo, b.lo)};
+}
+// ---------- pista: dal disegno del programma (un punto ogni 10 m) alla pista del sito ----------
+function trackFromPts(name, len, step, p){
+  const n = Math.floor(p.length / 3); if (n < 30 || !(len > 300)) return null;
+  // il gioco usa coordinate "mano sinistra": la x si specchia per il disegno
+  let X = new Float64Array(n), Z = new Float64Array(n);
+  for (let i = 0; i < n; i++){ X[i] = -p[i * 3] / 10; Z[i] = p[i * 3 + 2] / 10; }
+  X = gsm(X, 1); Z = gsm(Z, 1);
+  const N = Math.max(60, Math.round(len / 4)), x = new Float64Array(N), z = new Float64Array(N);
+  for (let i = 0; i < N; i++){
+    const s = i * len / N / step - .5, a = Math.floor(s), f = s - a, ia = ((a % n) + n) % n, ib = (ia + 1) % n;
+    x[i] = X[ia] + (X[ib] - X[ia]) * f; z[i] = Z[ia] + (Z[ib] - Z[ia]) * f;
+  }
+  return makeTrack('g:' + name, {n: name, race: name, w: 13, pit: 25}, x, z, len);
+}
+function rlTrack(name){
+  if (!name || RL.trackBusy) return;
+  if (TC['g:' + name]){ RL.track = name; return; }
+  if (RL.trackWant === name && Date.now() - RL.trackMiss < 15000) return;
+  RL.trackBusy = true; RL.trackWant = name;
+  tmApi('api/track', {code: TM.code, name}).then(j => {
+    if (trackFromPts(name, j.len, j.step || 10, j.p || [])){ RL.track = name; rlBuild(); }
+    else RL.trackMiss = Date.now();
+  }).catch(() => { RL.trackMiss = Date.now(); }).then(() => { RL.trackBusy = false; });
+}
+// ---------- giri registrati (server) e profili dai giri con traccia ----------
+function rlLaps(){
+  if (!RL.pid || !TM.code) return;
+  if (RL.lapsBusy){ RL.lapsAgain = true; return; }
+  const pid = RL.pid;
+  RL.lapsBusy = true; RL.lapsAgain = false; RL.lapsFor = pid + '|' + (RL.s ? RL.s.track : '') + '|' + (RL.s ? RL.s.lapsCount : '');
+  tmApi('api/laps', {code: TM.code, p: pid}).then(rows => {
+    if (pid !== RL.pid) return;
+    RL.laps = Array.isArray(rows) ? rows : []; UI.lapsDirty = true;
+    if (R && view === 'analisi') drawAnalisi();
+    if (R && view === 'traiettorie' && G3 && G3.grp && !G3.cmp.on) buildLine3D();
+  }).catch(() => {}).then(() => { RL.lapsBusy = false; if (RL.lapsAgain && pid === RL.pid) rlLaps(); });
+}
+const lapsHere = () => RL.laps.filter(l => RL.s && l.track === RL.s.track).sort((a, b) => a.id - b.id);
+// i giri della sessione in corso: registrati dopo l'inizio della sessione
+const sesLaps = () => { const s = RL.s; if (!s) return []; const t0 = Date.now() - (s.et || 0) * 1000 - 30000, ls = lapsHere(), l = ls.filter(x => x.ts >= t0).pop(); return l ? ls.filter(x => x.session_id === l.session_id) : []; };
+const cleanLap = l => l.time > 0 && !l.invalid && !l.pit;
+// profilo di un giro sui punti della pista: velocità, pedali, marce, tempo e traiettoria vera
+function profFromTrace(T, tr, lap){
+  const N = T.N, n = tr.d.length, P = {v: new Float64Array(N), thr: new Float32Array(N), brk: new Float32Array(N), gear: new Uint8Array(N), str: new Float32Array(N), X: new Float32Array(N), Z: new Float32Array(N), n: new Float64Array(N), t: new Float64Array(N + 1), seg: new Float64Array(N)};
+  const tEnd = lap.time > 0 ? lap.time : tr.tm[n - 1] + (T.L - tr.d[n - 1]) / Math.max(5, tr.v[n - 1] / 3.6);
+  const num = a => { for (let k = 0; k < n; k++) a[k] = +a[k] || 0; };
+  ['d', 'v', 't', 'b', 'g', 's', 'x', 'z', 'tm'].forEach(k => num(tr[k]));
+  let j = 0;
+  for (let i = 0; i < N; i++){
+    const s = i * T.ds;
+    while (j < n - 2 && tr.d[j + 1] < s) j++;
+    const d0 = tr.d[j], d1 = tr.d[j + 1], f = s <= d0 ? 0 : clamp((s - d0) / Math.max(1e-6, d1 - d0), 0, 1), lin = a => a[j] + (a[j + 1] - a[j]) * f;
+    P.v[i] = Math.max(1, lin(tr.v)) / 3.6; P.thr[i] = clamp(lin(tr.t), 0, 1); P.brk[i] = clamp(lin(tr.b), 0, 1); P.gear[i] = Math.max(0, f < .5 ? tr.g[j] : tr.g[j + 1]); P.str[i] = lin(tr.s);
+    P.X[i] = -lin(tr.x); P.Z[i] = lin(tr.z);
+    let tm = lin(tr.tm);
+    if (s < d0) tm = tr.tm[0] * s / Math.max(1, d0);
+    if (s > tr.d[n - 1]) tm = tr.tm[n - 1] + (tEnd - tr.tm[n - 1]) * (s - tr.d[n - 1]) / Math.max(1, T.L - tr.d[n - 1]);
+    P.t[i] = tm;
+    P.n[i] = clamp((P.X[i] - T.x[i]) * T.nx[i] + (P.Z[i] - T.z[i]) * T.nz[i], -T.w / 2 - 2, T.w / 2 + 2);
+  }
+  for (let i = 1; i < N; i++) if (P.t[i] < P.t[i - 1]) P.t[i] = P.t[i - 1];
+  P.t[N] = Math.max(tEnd, P.t[N - 1]); P.T = P.t[N];
+  for (let i = 0; i < N; i++){ const k = (i + 1) % N; P.seg[i] = Math.hypot(P.X[k] - P.X[i], P.Z[k] - P.Z[i]) || T.ds; }
+  P.tS = lap.s1 > 0 && lap.s2 > 0 ? [lap.s1, lap.s1 + lap.s2] : [P.t[T.sec[0]], P.t[T.sec[1]]];
+  P.err = null;
+  return P;
+}
+// carica (una volta) la traccia di un giro e ne fa il profilo; intanto torna null
+function lapProf(lap, done){
+  const T = R && R.T; if (!T || !lap || !lap.has_trace) return null;
+  const key = T.id + '|' + lap.id;
+  if (RL.prof[key]) return RL.prof[key];
+  if (RL.prof[key] === false) return null;
+  if (!RL.profBusy[key]){
+    RL.profBusy[key] = 1;
+    tmApi('api/trace', {code: TM.code, id: lap.id}).then(j => {
+      const tr = JSON.parse(j.data);
+      if (!tr || !tr.d || tr.d.length < 20){ RL.prof[key] = false; return; }
+      RL.prof[key] = profFromTrace(T, tr, lap);
+      // i settori veri del gioco segnano dove finiscono S1 e S2 sulla pista
+      if (lap.s1 > 0 && lap.s2 > 0 && !T.secReal){
+        const P = RL.prof[key], f = tt => { let i = 0; while (i < T.N - 1 && P.t[i] < tt) i++; return i; };
+        T.sec = [f(lap.s1), f(lap.s1 + lap.s2)]; T.secReal = true;
+        if (R && view === 'live' && tab === 'mappa') drawMap();
+      }
+      if (done) done();
+    }).catch(() => {}).then(() => { delete RL.profBusy[key]; });
+  }
+  return null;
+}
+// il giro di riferimento del pilota: il migliore pulito con traccia, se no l'ultimo con traccia
+function refLap(){ const ls = lapsHere().filter(l => l.has_trace); const cl = ls.filter(cleanLap); return cl.length ? cl.reduce((a, b) => b.time < a.time ? b : a) : ls[ls.length - 1] || null; }
+function lastLapT(){ const ls = lapsHere().filter(l => l.has_trace); return ls[ls.length - 1] || null; }
+// ---------- la sessione vera come "gara" per le pagine ----------
+function rlBuild(){
+  const s = RL.s, T = s && s.connected && TC['g:' + s.track];
+  if (!T){ R = null; rlPaint(); return; }
+  const old = R && R.T === T ? R : null, byId = {};
+  if (old) for (const c of old.cars) byId[c.id] = c;
+  const st = RL.stand.length ? RL.stand.slice() : [{id: -1, me: true, name: '', car: s.car, cls: s.cls, pos: s.place, laps: s.lap, best: s.best, last: s.last, pit: s.inPits, stops: s.stops}];
+  // stesso ordine di prima (le auto nuove in fondo): k resta lo stesso e mappa e 3D non si scambiano le auto
+  const was = {}; if (old) old.cars.forEach((c, i) => { was[c.id] = i; });
+  st.sort((a, b) => (a.id in was ? was[a.id] : 1e4 + (a.pos || 0)) - (b.id in was ? was[b.id] : 1e4 + (b.pos || 0)));
+  const cpos = {}; for (const r of RL.c) cpos[r[0]] = r;
+  const team = new Set(TM.drv.map(d => String(d.name).toLowerCase()));
+  const cars = st.map((r, k) => {
+    const c = byId[r.id] || {id: r.id, m3: null, fi: 0, lat: 0, v: 0, h: [], hAt: 0};
+    Object.assign(c, {k, num: r.num || String(r.pos || k + 1), drv: r.name || (r.me ? (TM.drv.find(d => d.id === RL.pid) || {}).name || '' : '?'), cls: mapCls(r.cls), model: carModel(r.car) || (r.me ? carModel(s.model || s.car) : ''), you: !!r.me,
+      lap: r.laps, last: r.last, best: r.best, stops: r.stops, pos: r.pos, gapLeader: r.gapLeader, lapsLeader: r.lapsLeader, fin: s.phase === 8 && r.laps > 0});
+    if (!c.h.length) c.pit = r.pit ? 1 : 0;
+    c.team = c.you || team.has(String(c.drv).toLowerCase());
+    // un'istantanea della posizione per ogni messaggio: il sito la riproduce con il ritardo di RL.delay
+    const q = cpos[r.id];
+    if (q && q[1] != null && c.hAt !== RL.cAt){
+      c.hAt = RL.cAt;
+      const x = -(q[4] || 0), z = q[5] || 0, i = Math.floor(((q[1] / T.L * T.N) % T.N + T.N) % T.N) % T.N;
+      const lat = clamp((x - T.x[i]) * T.nx[i] + (z - T.z[i]) * T.nz[i], -T.w / 2 - 3, T.w / 2 + 3);
+      c.h.push({t: RL.cAt, d: q[1], v: Math.max(0, q[2] || 0) / 3.6, p: !!q[3], x, z, lat});
+      if (c.h.length > 8) c.h.shift();
+    }
+    return c;
+  });
+  const you = cars.find(c => c.you) || cars[0];
+  const sig = cars.map(c => c.id + ':' + c.drv + ':' + c.cls + ':' + c.model + ':' + c.num).join(',');
+  // auto nuove o pista nuova: le pagine (e il 3D) si ridisegnano
+  const fresh = !old || old.sig !== sig;
+  if (fresh){
+    RL.rid++;
+    if (G3){ const fc = old && old.cars[G3.focus]; G3.focus = (fc && cars.find(c => c.id === fc.id) || you).k; }
+  }
+  R = {real: true, T, M: {n: s.track}, cars, you, mate: cars.find(c => c.team && !c.you) || null, msgs: RL.msgs, rid: RL.rid, sig, s,
+    flag: s.phase === 6 ? {s: -1, all: true} : s.underYellow ? {s: ((s.sector || 0) + 2) % 3} : null, done: s.phase === 8};
+  rlTick(0);
+  rlPaint();
+  if (fresh){ setHead(); buildChips(); if (view) onView(view, tab); }
+}
+// ogni fotogramma: il pilota guardato dai campioni a 10 Hz, le altre auto dalle istantanee, tutto con lo stesso ritardo
+function rlTick(dt){
+  if (!R) return;
+  const T = R.T, N = T.N, L = T.L, tr = performance.now() - RL.delay, P = RL.ps;
+  const a = smpAt(tr);
+  if (a){
+    P.speed = a.v; P.gear = a.g; P.thr = a.th; P.brk = a.br; P.steer = a.st; P.rpm = a.rpm; P.delta = a.dl; P.lat = a.la; P.lon = a.lo; P.d = a.d;
+    // telemetria degli ultimi 20 secondi (un punto ogni 50 ms) e g-g (ogni 100 ms)
+    if (!RL.trT || tr - RL.trT > 20000) RL.trT = tr - 20000;
+    while (RL.trT + 50 <= tr){
+      RL.trT += 50;
+      const b = smpAt(RL.trT), h = TRC.h = (TRC.h + 1) % TRC.n;
+      TRC.v[h] = b.v || 0; TRC.th[h] = b.th || 0; TRC.br[h] = b.br || 0; TRC.st[h] = -(b.st || 0);
+      if (++RL.gN % 2 === 0 && b.la === b.la && b.lo === b.lo){
+        const la = b.la * (RL.latC < 0 ? -1 : 1), lo = b.lo * (RL.lonC < 0 ? -1 : 1);
+        RL.g.push([la, lo]); if (RL.g.length > 40) RL.g.shift();
+        const lp = R.s.lap; if (RL.gm.lap !== lp) RL.gm = {lat: 0, brk: 0, lap: lp};
+        RL.gm.lat = Math.max(RL.gm.lat, Math.abs(la)); RL.gm.brk = Math.max(RL.gm.brk, -lo);
+      }
+    }
+  } else {
+    const s = R.s;
+    Object.assign(P, {speed: s.speed, gear: s.gear, thr: s.thr, brk: s.brk, steer: s.steer, rpm: s.rpm, delta: nn(s.deltaBest), lat: s.latG || 0, lon: s.lonG || 0, d: s.lapDist});
+  }
+  for (const c of R.cars){
+    const H = c.h;
+    let d = null, v = c.v, lat = null, pit = !!c.pit, x = null, z = null;
+    if (H.length){
+      let i = H.length - 1; while (i > 0 && H[i].t > tr) i--;
+      const A = H[i], B = H[i + 1];
+      if (B && tr >= A.t){
+        const f = (tr - A.t) / Math.max(1, B.t - A.t); let dd = B.d - A.d; if (dd < -L / 2) dd += L; if (dd > L / 2) dd -= L;
+        d = A.d + dd * f; v = A.v + (B.v - A.v) * f; lat = A.lat + (B.lat - A.lat) * f; pit = f < .5 ? A.p : B.p; x = A.x + (B.x - A.x) * f; z = A.z + (B.z - A.z) * f;
+      } else {
+        const ex = clamp((tr - A.t) / 1000, 0, 3);
+        d = A.d + (A.p ? 0 : A.v * ex); v = A.v; lat = A.lat; pit = A.p; x = A.x; z = A.z;
+      }
+    }
+    if (c.you && a && !pit && a.d === a.d){ d = a.d; v = (a.v || 0) / 3.6; }
+    if (d == null || d !== d) continue;
+    d = ((d % L) + L) % L;
+    c.fi = d / L * N; c.v = v || 0; c.pit = pit ? 1 : 0;
+    if (lat != null) c.lat = lat;
+    if (x != null){ c.x = x; c.z = z; }
+  }
+}
+// pagine senza dati: un invito a collegarsi al posto dei numeri
+function rlPaint(){
+  const nd = $('#noData'); if (!nd) return;
+  const need = DATA_VIEWS.includes(view), on = !!R;
+  D.body.classList.toggle('nodata', need && !on);
+  nd.hidden = !(need && !on);
+  const cn = $('.conn');
+  if (cn){
+    const p = TM.drv.find(d => d.id === RL.pid), live = !!R, multi = live && TM.drv.length > 1;
+    cn.classList.toggle('real', live);
+    cn.innerHTML = '<i></i><span>' + (live ? (R.you.pit ? 'Ai box' : 'In pista') + ' ·' : TM.code ? 'Nessuno in pista ·' : 'Nessun dato ·') + '</span><b class="ct">' + (live ? esc(p ? p.name : R.you.drv) : 'Collega' + '<em class="c2"> ' + 'il PC' + '</em>') + '</b>';
+    cn.setAttribute('href', multi ? '#diretta' : '#collega'); cn.dataset.v = multi ? 'diretta' : 'collega';
+    if (cn.dataset.v === view) cn.setAttribute('aria-current', 'page'); else cn.removeAttribute('aria-current');
+  }
+  const sd = $('#srvData'); if (sd){ sd.textContent = on ? 'Veri, in diretta' : 'Nessuno'; sd.className = on ? 'grn' : ''; }
+  if (!need || on) return;
+  let t, h;
+  const p = TM.drv.find(d => d.id === RL.pid);
+  if (!TM.ready){ t = 'Mi collego al server…'; h = ''; }
+  else if (!TM.on){ t = 'Qui arrivano i dati veri di LMU.'; h = 'Apri il sito di LMU Lab con il server acceso per vederli.'; }
+  else if (!TM.code){ t = 'Nessun dato: serve il codice.'; h = 'Vai su <a href="#collega">Pilota e ingegnere</a>: l\'ingegnere crea il codice, il pilota lo scrive nel programma sul PC.'; }
+  else if (!TM.drv.length){ t = 'Nessun pilota collegato con questo codice.'; h = 'Il pilota apre LMU Ingegnere sul PC, preme «Collega» e scrive il codice' + ': <b class="m">' + esc(TM.code) + '</b>.'; }
+  else if (!RL.got){ t = (p ? p.name + ' · ' : '') + 'Mi collego alla diretta…'; h = ''; }
+  else if (!RL.online){ t = (p ? p.name + ': ' : '') + 'il programma sul PC non è acceso.'; h = 'Appena il pilota apre LMU Ingegnere, qui arrivano i suoi dati.' + (TM.drv.length > 1 ? ' ' + 'Per guardare un altro pilota vai su <a href="#diretta">Diretta dei piloti</a>.' : ''); }
+  else if (!RL.s || !RL.s.connected){ t = (p ? p.name + ': ' : '') + 'programma acceso, in attesa del gioco.'; h = 'Appena il pilota entra in pista in LMU, qui arrivano i dati.'; }
+  else { t = 'Sto disegnando la pista…'; h = 'Il programma la ricava dalle auto in pista: di solito basta meno di un giro.'; }
+  nd.innerHTML = '<b>' + t + '</b>' + (h ? '<p>' + h + '</p>' : '');
+}
+// ---------- pagine con i dati veri ----------
+const order = () => R.cars.slice().sort((a, b) => (a.pos || 999) - (b.pos || 999));
+// distacco di b da a (b dietro a), dai tempi del gioco
+function gapSec(a, b){ return (b.gapLeader || 0) - (a.gapLeader || 0); }
+function gapLaps(a, b){ return (b.lapsLeader || 0) - (a.lapsLeader || 0); }
+function gapStr(a, b){ const l = gapLaps(a, b); if (l >= 1) return '+' + giri(l); const g = gapSec(a, b); return g > 0 ? '+' + g.toFixed(3) : '–'; }
+function gapS(a, b){ const l = Math.abs(gapLaps(a, b)); if (l >= 1) return giri(l); return nf(Math.abs(gapSec(a, b)), 1) + ' s'; }
+const flagOf = () => R.done ? 'chk' : R.flag ? 'yel' : 'grn';
+function updHead(){
+  if (!R){ LV.hFlag.style.background = '#55585F'; LV.hTrk.textContent = TM.code ? 'In attesa dei dati' : 'Nessun dato'; LV.hPos.textContent = '–'; LV.hLeft.textContent = '–'; return; }
+  const c = R.you, C = CLS[c.cls], s = R.s, oc = order().filter(x => x.cls === c.cls), fl = flagOf();
+  LV.hFlag.style.background = FLC[fl];
+  LV.hFlag.title = fl === 'chk' ? 'Bandiera a scacchi' : fl === 'yel' ? 'Bandiera gialla' : 'Bandiera verde';
+  LV.hTrk.textContent = s.track + ' · ' + drSes(s);
+  LV.hPos.innerHTML = 'P' + (oc.indexOf(c) + 1) + '<span class="hq3"> ' + C.n + '</span>';
+  LV.hLeft.textContent = s.remaining > 0 ? hms(s.remaining) : R.done ? 'Finita' : '–';
+}
+function updPStand(){
+  const me = R.you, list = order().filter(c => c.cls === me.cls), ul = $('#pStand'); if (!ul) return;
+  const h = ul.clientHeight || 300, rows = clamp(Math.floor((h + 3) / 35), 4, 14);
+  $('#pStT').textContent = 'Classifica · ' + CLS[me.cls].n;
+  ul.innerHTML = standRows(list, me, rows);
+}
+// delta lungo il giro in corso, dai campioni a 10 Hz
+const DT = {lap: -1, rid: -1, v: new Float32Array(160)};
+function drawDTr(){
+  const box = $('#dTr'); if (!box || !R) return;
+  const n = DT.v.length, L = R.T.L, k = Math.min(n - 1, Math.floor(R.you.fi / R.T.N * n)); DT.v.fill(NaN);
+  if (R.s.best > 0) for (const [d, dl] of RL.dq){ const q = Math.min(n - 1, Math.floor(d / L * n)); if (q >= 0 && q <= k && dl === dl && Math.abs(dl) < 30) DT.v[q] = dl; }
+  const W = box.clientWidth, H = box.clientHeight, svg = box.firstElementChild; if (!W || !H) return;
+  let mx = .3; for (const v of DT.v) if (v === v) mx = Math.max(mx, Math.abs(v));
+  const X = q => (q / (n - 1) * W).toFixed(1), Y = v => (H / 2 + v / mx * (H / 2 - 4)).toFixed(1);
+  let pa = '', pl = '', st = -1, last = -1;
+  for (let q = 0; q < n; q++){ const v = DT.v[q]; if (v !== v) continue; last = q; if (st < 0){ st = q; pa = 'M' + X(q) + ' ' + Y(0); pl = 'M' + X(q) + ' ' + Y(v); } else pl += 'L' + X(q) + ' ' + Y(v); pa += 'L' + X(q) + ' ' + Y(v); }
+  if (last >= 0) pa += 'L' + X(last) + ' ' + Y(0) + 'Z';
+  const cx = X(k);
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.innerHTML = '<defs><clipPath id="dtU"><rect x="0" y="0" width="' + W + '" height="' + (H / 2) + '"/></clipPath><clipPath id="dtD"><rect x="0" y="' + (H / 2) + '" width="' + W + '" height="' + (H / 2) + '"/></clipPath></defs>' +
+    '<line x1="0" x2="' + W + '" y1="' + (H / 2) + '" y2="' + (H / 2) + '" stroke="#3A3C42"/>' + (pa ? '<path d="' + pa + '" fill="#FF453A" fill-opacity=".28" clip-path="url(#dtD)"/><path d="' + pa + '" fill="#30D158" fill-opacity=".28" clip-path="url(#dtU)"/><path d="' + pl + '" fill="none" stroke="#fff" stroke-width="2"/>' : '') +
+    '<line x1="' + cx + '" x2="' + cx + '" y1="0" y2="' + H + '" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/><text x="4" y="14" font-size="12" fill="#9AA1AB">−' + nf(mx, 1) + ' s</text><text x="4" y="' + (H - 4) + '" font-size="12" fill="#9AA1AB">+' + nf(mx, 1) + ' s</text>';
+}
+const veCar = s => s.ve != null && s.ve === s.ve && s.ve > 0 && !/lmp2|lmp3/i.test(s.cls || '');
+// tempo del giro in corso: quello del gioco più i secondi passati dall'ultimo messaggio
+const lapNow = s => s.timeIntoLap > 0 ? s.timeIntoLap + Math.min(2, (performance.now() - RL.sAt) / 1000) : 0;
+const gearS = g => g < 0 ? 'R' : g === 0 ? 'N' : String(g);
+function energyNow(s){
+  const S = s.strategy || {}, ve = veCar(s);
+  const frac = ve ? s.ve / 100 : s.fuelCap > 0 ? s.fuel / s.fuelCap : 0;
+  const per = ve ? S.vePerLap : S.fuelPerLap, lapsE = S.lapsLeft > 0 ? S.lapsLeft : per > 0 ? (ve ? s.ve : s.fuel) / per : NaN;
+  return {ve, frac, per, lapsE, S};
+}
+function updPilota(){
+  const c = R.you, s = R.s, P = RL.ps, C = CLS[c.cls], inPit = !!s.inPits, ord = order(), oc = ord.filter(x => x.cls === c.cls), pos = oc.indexOf(c);
+  LV.cName.textContent = 'Delta sul miglior giro di ' + (c.drv || 'questo pilota');
+  const delta = s.best > 0 && !inPit && P.delta === P.delta ? P.delta : null;
+  drawDTr();
+  if (delta == null){
+    LV.dVal.textContent = '–'; LV.dVal.className = 'big dl'; LV.dBar.style.cssText = 'left:50%;width:0';
+    LV.dState.className = 'dst'; LV.dState.textContent = R.done ? 'Arrivato' : inPit ? 'Ai box' : 'Ancora nessun giro di riferimento';
+  } else {
+    const dt = sg(delta, 2); LV.dVal.textContent = dt; LV.dVal.className = 'big dl ' + (delta < 0 ? 'f' : 's') + (dt.length > 5 ? ' l6' : '');
+    const w = clamp(Math.abs(delta), 0, 1) * 50;
+    LV.dBar.style.cssText = delta < 0 ? 'left:' + (50 - w) + '%;width:' + w + '%;background:#30D158' : 'left:50%;width:' + w + '%;background:#FF453A';
+    LV.dState.className = 'dst ' + (delta < 0 ? 'f' : 's'); LV.dState.textContent = delta < 0 ? 'Più veloce' : 'Più lento';
+  }
+  LV.tCur.textContent = inPit ? 'Ai box' : lt(lapNow(s));
+  LV.tLast.textContent = lt(s.last); LV.tBest.textContent = lt(s.best);
+  // settori: quello in corso e quelli dell'ultimo giro, colorati sul migliore
+  const cur = [s.s1 > 0 && s.sector !== 1 ? s.s1 : 0, s.s2 > 0 && s.s1 > 0 && s.sector === 0 ? s.s2 - s.s1 : 0, 0];
+  const lastS = [s.lastS1 > 0 ? s.lastS1 : 0, s.lastS2 > s.lastS1 && s.lastS1 > 0 ? s.lastS2 - s.lastS1 : 0, s.last > s.lastS2 && s.lastS2 > 0 ? s.last - s.lastS2 : 0];
+  const bestS = [0, 0, 0];
+  for (const l of sesLaps()) if (cleanLap(l)) [l.s1, l.s2, l.s1 > 0 && l.s2 > 0 ? l.time - l.s1 - l.s2 : 0].forEach((v, k) => { if (v > 0 && (!bestS[k] || v < bestS[k])) bestS[k] = v; });
+  if (!bestS[0] && s.bestS1 > 0) bestS[0] = s.bestS1;
+  if (!bestS[1] && s.bestS2 > s.bestS1 && s.bestS1 > 0) bestS[1] = s.bestS2 - s.bestS1;
+  let sh = '';
+  for (let k = 0; k < 3; k++){
+    let t = cur[k], old = false; if (!t){ t = lastS[k]; old = true; }
+    const col = t && bestS[k] && t <= bestS[k] + 5e-4 ? 'grn' : t ? 'yel' : '';
+    sh += '<div class="sec ' + col + (old ? ' old' : '') + '"><span>Settore ' + (k + 1) + '</span><b class="big">' + (t ? lt(t) : '–') + '</b></div>';
+  }
+  LV.secs.innerHTML = sh;
+  LV.pPos.textContent = 'P' + (pos + 1);
+  LV.pCls.textContent = C.n + ' · P' + (s.place || ord.indexOf(c) + 1) + ' assoluta';
+  const ah = oc[pos - 1], bh = oc[pos + 1];
+  LV.pAh.textContent = ah ? gapS(ah, c) : '–';
+  LV.pAhN.textContent = ah ? '#' + ah.num + ' ' + ah.drv + (ah.pit ? ' · ai box' : '') : 'In testa alla classe';
+  LV.pBh.textContent = bh ? gapS(c, bh) : '–';
+  LV.pBhN.textContent = bh ? '#' + bh.num + ' ' + bh.drv + (bh.pit ? ' · ai box' : '') : 'Nessuno dietro';
+  // energia o carburante, dalla strategia del programma
+  const E = energyNow(s), S = E.S;
+  LV.eLbl.textContent = E.ve ? 'Energia virtuale' : 'Carburante';
+  LV.eBig.textContent = E.ve ? Math.round(s.ve) + '%' : nf(s.fuel, 1) + ' L';
+  LV.eLaps.textContent = E.lapsE === E.lapsE ? nf(E.lapsE, 1) + ' giri' : '–';
+  LV.eBar.style.width = (clamp(E.frac, 0, 1) * 100).toFixed(1) + '%'; LV.eBar.style.background = E.frac > .3 ? '#fff' : E.frac > .12 ? '#FFD60A' : '#FF453A';
+  LV.eCons.textContent = E.per > 0 ? nf(E.per, 2) + (E.ve ? '%' : ' L') : '–';
+  LV.eStops.textContent = S.stops != null ? String(S.stops) : '–';
+  LV.eBox2.textContent = R.done ? 'Gara finita' : S.pitLap ? (S.pitLap <= s.lap + 1 ? 'Box a fine di questo giro' : 'Box a fine giro ' + S.pitLap + ', tra ' + (S.pitLap - s.lap - 1) + ' giri') : S.lapsToGo > 0 && E.lapsE >= S.lapsToGo ? 'Arrivi alla fine senza fermarti' : 'Servono un paio di giri per i calcoli';
+  // guida
+  LV.gS.textContent = Math.round(P.speed || 0); LV.gG.textContent = gearS(P.gear);
+  LV.pT.style.width = (clamp(P.thr || 0, 0, 1) * 100) + '%'; LV.pB.style.width = (clamp(P.brk || 0, 0, 1) * 100) + '%';
+  const rf = s.maxRpm > 0 ? clamp((P.rpm || 0) / s.maxRpm, 0, 1) : 0;
+  LV.rB.style.clipPath = 'inset(0 ' + (100 - rf * 100).toFixed(1) + '% 0 0)';
+  LV.rV.textContent = nf(Math.round((P.rpm || 0) / 10) * 10) + ' giri/min';
+  // gomme
+  const W = s.wheels || [], tt = [0, 1, 2, 3].map(k => W[k] && W[k].temp ? (W[k].temp[0] + W[k].temp[1] + W[k].temp[2]) / 3 : NaN), wr = [0, 1, 2, 3].map(k => W[k] ? W[k].wear : NaN);
+  LV.tyQ.innerHTML = [0, 1, 2, 3].map(q => '<div class="tq"><span class="lb2">' + TYN[q] + ' <span class="tw' + (W[q] && W[q].flat ? ' red">forata' : '">' + (wr[q] === wr[q] ? Math.round(wr[q]) + '%' : '–')) + '</span></span><b class="big" style="color:' + (tt[q] === tt[q] ? tcol(tt[q]) : '#fff') + '">' + (tt[q] === tt[q] ? Math.round(tt[q]) + '°' : '–') + '</b></div>').join('');
+  const aw = wr.filter(v => v === v), am = aw.length ? aw.reduce((a, b) => a + b, 0) / aw.length : NaN;
+  LV.tyD.textContent = (s.compF || '') + (s.compR && s.compR !== s.compF ? ' / ' + s.compR : '') + (am === am ? ' · gomma rimasta ' + Math.round(am) + '%' : '');
+}
+function updStand(){
+  const ord = order(), list = prefs.cls === 'all' ? ord : ord.filter(c => c.cls === prefs.cls);
+  LV.sInfo.textContent = list.length + ' auto · giro ' + ((ord[0] ? ord[0].lap : 0) + 1) + ' del leader';
+  LV.sBody.innerHTML = list.map((c, k) => {
+    const C = CLS[c.cls], st = c.pit ? 'Ai box' : '';
+    const gap = k === 0 ? 'In testa' : gapStr(list[0], c), iv = k === 0 ? '' : gapStr(list[k - 1], c);
+    return '<tr class="' + (c.you ? 'you' : c.team ? 'tmc' : '') + '"><td class="m">' + (k + 1) + '</td><td class="ca"><div class="cn"><span class="cdot" style="background:' + C.col + '"></span><b>#' + esc(c.num) + '</b> ' + esc(c.drv) + '</div><small>' + esc(c.model) + '</small></td><td class="m r">' + (st ? '<span class="pitb">' + st + '</span>' : gap) + '</td><td class="m r hq">' + iv + '</td><td class="m r hq">' + lt(c.last) + '</td><td class="m r hq2">' + (c.stops || 0) + '</td></tr>';
+  }).join('');
+}
+function moveMap(){
+  const T = R.T, s = MP.s;
+  for (const c of R.cars){
+    const g = MP.el[c.k]; if (!g) continue;
+    let x, y;
+    if (c.pit && c.x != null){ x = c.x * s + MP.ox; y = c.z * s + MP.oy; }
+    else { const i = Math.floor(c.fi) % T.N, j = (i + 1) % T.N, f = c.fi - Math.floor(c.fi); x = (T.x[i] + (T.x[j] - T.x[i]) * f) * s + MP.ox; y = (T.z[i] + (T.z[j] - T.z[i]) * f) * s + MP.oy; }
+    g.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')');
+    g.classList.toggle('pit', !!c.pit);
+  }
+  if (MP.sec) MP.sec.forEach((p, k) => p.classList.toggle('y', !!(R.flag && (R.flag.all || R.flag.s === k))));
+}
+function updMapSide(){
+  const c = R.you, T = R.T, N = T.N, s = R.s, ord = order(), fl = flagOf();
+  LV.mFlag.textContent = fl === 'chk' ? 'Scacchi' : fl === 'yel' ? 'Gialla' : 'Verde';
+  LV.mFlag.style.color = fl === 'yel' ? '#FFD60A' : fl === 'grn' ? '#30D158' : '#fff';
+  const wet = s.rain > .05 ? 'pioggia ' + Math.round(s.rain * 100) + '%' : "asciutto";
+  LV.mFlagT.textContent = (fl === 'yel' ? 'Bandiera gialla: rallenta, niente sorpassi' : fl === 'chk' ? 'Sessione finita' : 'Pista libera') + ' · ' + wet + ', aria ' + Math.round(s.ambient) + ' °C, asfalto ' + Math.round(s.trackTemp) + ' °C';
+  const cpos = x => ord.filter(q => q.cls === x.cls).indexOf(x) + 1;
+  const me = '<li class="me"><b>#' + esc(c.num) + ' ' + esc(c.drv) + '</b><small>' + CLS[c.cls].n + ' · P' + cpos(c) + ' di classe</small><span class="g">' + (c.pit ? 'box' : '0') + '</span></li>';
+  if (c.pit){ LV.mNear.innerHTML = me; return; }
+  const on = R.cars.filter(o => o !== c && !o.pit).map(o => { let d = ((o.fi - c.fi + N) % N) * T.ds; if (d > T.L / 2) d -= T.L; return {o, d}; });
+  const v = Math.max(20, c.v || 0);
+  const ah = on.filter(x => x.d > 0).sort((a, b) => a.d - b.d).slice(0, 2).reverse(), bh = on.filter(x => x.d <= 0).sort((a, b) => b.d - a.d).slice(0, 2);
+  const row = x => { const o = x.o, C = CLS[o.cls]; return '<li><b><span class="cdot" style="background:' + C.col + '"></span>#' + esc(o.num) + ' ' + esc(o.drv) + '</b><small>' + C.n + ' · P' + cpos(o) + ' di classe' + (o.team ? ' · squadra' : '') + '</small><span class="g">' + (x.d > 0 ? '+' : '−') + nf(Math.abs(x.d) / v, 1) + ' s</span></li>'; };
+  LV.mNear.innerHTML = ah.map(row).join('') + me + bh.map(row).join('');
+}
+function updTele(){
+  const P = RL.ps, st = -(P.steer || 0), th = clamp(P.thr || 0, 0, 1), br = clamp(P.brk || 0, 0, 1);
+  LV.iT.style.width = (th * 100).toFixed(0) + '%'; LV.iTv.textContent = Math.round(th * 100) + '%';
+  LV.iB.style.width = (br * 100).toFixed(0) + '%'; LV.iBv.textContent = Math.round(br * 100) + '%';
+  const w = Math.abs(st) * 50;
+  LV.iS.style.cssText = st > 0 ? 'left:' + (50 - w).toFixed(1) + '%;width:' + w.toFixed(1) + '%' : 'left:50%;width:' + w.toFixed(1) + '%';
+  LV.iSv.textContent = Math.abs(st) < .02 ? '0%' : Math.round(Math.abs(st) * 100) + '% ' + (st > 0 ? 'sx' : 'dx');
+  LV.iV.textContent = Math.round(P.speed || 0); LV.iG.textContent = gearS(P.gear);
+  const g = RL.g.length ? RL.g[RL.g.length - 1] : [0, 0], gm = RL.gm;
+  LV.gTxt.innerHTML = '<div><span class="k">In curva</span><b>' + nf(Math.abs(g[0]), 1) + ' G</b></div><div><span class="k">' + (g[1] < 0 ? 'In frenata' : 'In accelerazione') + '</span><b>' + nf(Math.abs(g[1]), 1) + ' G</b></div><div><span class="k">Max in curva nel giro</span><b>' + nf(gm.lat, 1) + ' G</b></div><div><span class="k">Max in frenata nel giro</span><b>' + nf(gm.brk, 1) + ' G</b></div>';
+}
+function drawG(){
+  const bx = $('#gBox'), cv = $('#gCv'), W = bx.clientWidth; if (!W) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.round(W * dpr);
+  if (cv.width !== px){ cv.width = px; cv.height = px; }
+  const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, W);
+  const cx = W / 2, cy = W / 2, R0 = W / 2 - 26, gm = 3.6, s = R0 / gm;
+  x.strokeStyle = '#2C2D33'; x.lineWidth = 1; x.fillStyle = '#9AA1AB'; x.font = '14px Inter, sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle';
+  for (let g = 1; g <= 3; g++){ x.beginPath(); x.arc(cx, cy, g * s, 0, Math.PI * 2); x.stroke(); x.fillText(g + ' G', cx + 4, cy - g * s + 10); }
+  x.beginPath(); x.moveTo(cx - R0, cy); x.lineTo(cx + R0, cy); x.moveTo(cx, cy - R0); x.lineTo(cx, cy + R0); x.stroke();
+  x.textAlign = 'center'; x.fillText('Frenata', cx, 11); x.fillText('Accelerazione', cx, W - 11);
+  x.save(); x.translate(11, cy); x.rotate(-Math.PI / 2); x.fillText('Sinistra', 0, 0); x.restore();
+  x.save(); x.translate(W - 11, cy); x.rotate(Math.PI / 2); x.fillText('Destra', 0, 0); x.restore();
+  // destra a destra, frenata in alto
+  const pt = q => [cx + clamp(q[0], -gm, gm) * s, cy + clamp(q[1], -gm, gm) * s], tr = RL.g;
+  for (let k = 1; k < tr.length; k++){ const a = pt(tr[k - 1]), b = pt(tr[k]); x.strokeStyle = 'rgba(255,255,255,' + (k / tr.length * .75).toFixed(2) + ')'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
+  const p = pt(tr[tr.length - 1] || [0, 0]);
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(p[0], p[1], 9, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 3; x.stroke();
+}
+function renderRadio(){
+  LV.rL.innerHTML = RL.msgs.slice(-14).reverse().map(m => '<li class="' + m.k + '"><span class="m">' + esc(m.t || '') + '</span><p>' + esc(m.tx) + '</p></li>').join('') || '<li class="info"><span class="m">–</span><p>Nessun messaggio.</p></li>';
+}
+function renderLaps(){
+  const c = R.you, s = R.s, ve = veCar(s), all = sesLaps(), h = all.slice(-40).reverse(), cl = all.filter(cleanLap);
+  LV.lpTitle.textContent = 'Giri di ' + (c.drv || '') + ' · ' + (s.model || s.car || '');
+  LV.lTE.textContent = ve ? 'Energia' : 'Benzina';
+  const best = cl.length ? Math.min(...cl.map(l => l.time)) : 0;
+  const s3 = l => l.time > 0 && l.s1 > 0 && l.s2 > 0 ? l.time - l.s1 - l.s2 : 0;
+  const sb = [Math.min(...cl.map(l => l.s1 || 1e9).concat([1e9])), Math.min(...cl.map(l => l.s2 || 1e9).concat([1e9])), Math.min(...cl.map(l => s3(l) || 1e9).concat([1e9]))];
+  LV.lBody.innerHTML = h.map(l => {
+    const nt = [l.pit ? 'Box' : '', l.invalid ? 'Non valido' : '', cleanLap(l) && l.time === best ? 'Migliore' : ''].filter(Boolean).join(', ');
+    const ss = [l.s1, l.s2, s3(l)];
+    return '<tr><td class="m">' + l.lap + '</td><td class="hm" style="white-space:nowrap">' + esc(c.drv) + '</td><td class="m r' + (cleanLap(l) && l.time === best ? ' pur' : '') + '">' + lt(l.time) + '</td><td class="m r">' + (cleanLap(l) && best ? sg(l.time - best) : '–') + '</td>' + ss.map((v, k) => '<td class="m r hm' + (cleanLap(l) && v > 0 && v <= sb[k] + 5e-4 ? ' grn' : '') + '">' + lt(v) + '</td>').join('') + '<td class="m r">' + (ve ? (l.ve > 0 ? nf(l.ve, 2) + '%' : '–') : (l.fuel > 0 ? nf(l.fuel, 2) + ' L' : '–')) + '</td><td>' + nt + '</td></tr>';
+  }).join('') || '<tr><td colspan="9">Ancora nessun giro registrato in questa sessione.</td></tr>';
+  const l5 = cl.slice(-5), mu = l5.length ? l5.reduce((a, l) => a + l.time, 0) / l5.length : 0;
+  const sd = l5.length > 1 ? Math.sqrt(l5.reduce((a, l) => a + (l.time - mu) * (l.time - mu), 0) / l5.length) : 0;
+  LV.lpSum.textContent = giri(all.length) + ' in questa sessione · ' + (s.stops || 0) + ((s.stops || 0) === 1 ? ' sosta' : ' soste');
+  LV.lpK.innerHTML = [['Migliore', lt(best), ' pur'], ['Ultimo', lt(s.last), ''], ['Media ultimi ' + (l5.length || 5) + ' puliti', mu ? lt(mu) : '–', ''], ['Costanza', l5.length > 1 ? '± ' + nf(sd, 2) + ' s' : '–', '']].map(r => '<article class="tl"><span class="lb">' + r[0] + '</span><b class="big' + r[2] + '">' + r[1] + '</b></article>').join('');
+}
+// ---------- auto: gomme, danni, energia, motore ----------
+const ZN = ['anteriore', 'anteriore sinistra', 'fiancata sinistra', 'posteriore sinistra', 'posteriore', 'posteriore destra', 'fiancata destra', 'anteriore destra'];
+function drawAuto(){
+  const c = R.you;
+  $('#auSel').innerHTML = '<span class="chip" aria-pressed="true"><i style="background:' + CLS[c.cls].col + '"></i><span>#' + esc(c.num) + '<span class="hm"> ' + esc(c.model) + '</span> · ' + esc(c.drv) + '</span></span>';
+  paintAuto(c);
+}
+const wheel = (s, k) => (s.wheels || [])[k] || {temp: [NaN, NaN, NaN], press: NaN, wear: NaN, brake: NaN};
+const tAvg = w => w.temp ? (w.temp[0] + w.temp[1] + w.temp[2]) / 3 : NaN;
+function coHtml(c, k, mode){
+  const s = R.s, w = wheel(s, k), m = tAvg(w), left = k % 2 === 0, wr = w.wear;
+  if (mode === 'dmg'){
+    return '<div class="tn">' + TYN[k] + '</div><div class="tb2" style="color:' + (w.flat ? '#FF453A' : '#30D158') + '">' + (w.flat ? 'Forata' : 'OK') + '</div><div class="tk">' + (w.flat ? 'Gomma a terra: box' : 'Gomma integra') + '</div>';
+  }
+  const tz = w.temp || [m, m, m];
+  let h = '<div class="tn">' + TYN[k] + ' · <b' + (wr < 45 ? ' class="yel"' : '') + '>' + (wr === wr ? Math.round(wr) + '%' : '–') + '</b></div><div class="tb2" style="color:' + (m === m ? tcol(m) : '#fff') + '">' + (m === m ? Math.round(m) + '°' : '–') + '</div>';
+  h += '<div class="t3">' + (left ? [tz[0], tz[1], tz[2]] : [tz[2], tz[1], tz[0]]).map(t => '<i style="background:' + tcol(t) + '">' + Math.round(t) + '</i>').join('') + '</div>';
+  h += '<div class="tk">' + (w.press === w.press ? Math.round(w.press) + ' kPa' : '') + (w.brake === w.brake ? '<br>Freno ' + Math.round(w.brake) + ' °C' : '') + '</div>';
+  if (w.flat) h += '<div class="tk warn">Forata</div>';
+  return h;
+}
+function paintCar(root, c, mode){
+  if (!root) return;
+  const key = c.k + '|' + R.rid + '|' + mode;
+  if (root._k !== key){
+    root.innerHTML = '<div class="cvg"><div class="co co0"></div><div class="co co1"></div><div class="co co2"></div><div class="co co3"></div><div class="csv">' + topSvg(c.cls, c.num, false, livOf(c), c.model) + '</div></div>';
+    const svl = $('svg.tv', root);
+    Object.assign(root, {_k: key, _z: $$('[data-z]', root), _t: $$('[data-t]', root), _to: $$('[data-to]', root), _w: $('[data-w]', root), _imp: $('[data-imp]', root), _co: $$('.co', root), _hw: +svl.dataset.hw, _hl: +svl.dataset.hl});
+  }
+  const s = R.s, dn = s.dents || [], dmg = mode === 'dmg';
+  root._z.forEach(z => { const v = dmg ? dn[+z.dataset.z] || 0 : 0; z.setAttribute('fill', v >= 2 ? '#FF453A' : v === 1 ? '#FF9F0A' : 'transparent'); z.setAttribute('fill-opacity', v >= 2 ? '.7' : '.55'); });
+  const w = root._w; w.setAttribute('fill', '#45484F'); w.setAttribute('stroke', 'none'); w.setAttribute('stroke-dasharray', '');
+  root._t.forEach(r => { const k = +r.dataset.t, z = +r.dataset.s, wh = wheel(s, k), tz = wh.temp || [80, 80, 80]; r.setAttribute('fill', wh.flat ? '#5B1D1D' : dmg ? '#3A3C42' : tcol(z === 0 ? tz[k % 2 === 0 ? 0 : 2] : z === 1 ? tz[1] : tz[k % 2 === 0 ? 2 : 0])); });
+  root._to.forEach(r => r.classList.toggle('fl', !!wheel(s, +r.dataset.to).flat));
+  root._imp.style.display = 'none';
+  root._co.forEach((el, k) => { el.innerHTML = coHtml(c, k, mode); });
+}
+function dmgHtml(){
+  const s = R.s, dn = s.dents || [], tot = dn.reduce((a, b) => a + (b || 0), 0), ig = clamp(1 - tot / 16, 0, 1);
+  const zs = dn.map((v, k) => v ? ZN[k] + (v >= 2 ? ', pesante' : ', leggero') : '').filter(Boolean), flat = (s.wheels || []).some(w => w.flat);
+  const adv = !tot && !flat ? 'nessun danno, l\'auto è a posto.' : flat ? 'gomma forata: rientra ai box.' : dn.some(v => v >= 2) ? 'danni pesanti: valuta la riparazione alla prossima sosta.' : 'danni leggeri: di solito non conviene ripararli.';
+  const igc = ig > .9 ? '#30D158' : ig > .7 ? '#FF9F0A' : '#FF453A';
+  return '<div class="dint"><div class="dintn"><span class="lb">Integrità della carrozzeria</span><b style="color:' + igc + '">' + Math.round(ig * 100) + '%</b></div><div class="hbar"><i style="width:' + Math.round(ig * 100) + '%;background:' + igc + '"></i></div></div>' +
+    '<div class="bx"><b>Consiglio dell\'ingegnere:</b> ' + adv + '</div>' +
+    '<dl class="kv dkv">' + [['Zone colpite', zs.length ? zs.join('<br>') : 'nessuna'], ['Gomme', flat ? '<span class="warn2">forata</span>' : "integre"], ['Motore', s.overheat ? '<span class="warn2">surriscaldato</span>' : 'ok']].map(r => '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>').join('') + '</dl>';
+}
+function impHtml(){
+  const l = RL.msgs.filter(m => /urto|contatto|dann|forat/i.test(m.tx)).slice(-10).reverse();
+  return l.length ? l.map(m => '<li><span class="m">' + esc(m.t || '') + '</span><p>' + esc(m.tx) + '</p></li>').join('') : '<li><span class="m">–</span><p>Nessun contatto segnalato.</p></li>';
+}
+function engHtml(){
+  const s = R.s, C = CLS[R.you.cls];
+  const bar = (v, a, b, ok, col) => '<div class="hbar"><i style="width:' + (clamp((v - a) / (b - a), 0, 1) * 100).toFixed(0) + '%;background:' + (col || (v > ok ? '#FF453A' : '#30D158')) + '"></i></div>';
+  let h = '<div class="mrow"><span>Acqua</span><b>' + Math.round(s.water) + ' °C</b></div>' + bar(s.water, 60, 120, 105) + '<div class="mrow"><span>Olio</span><b>' + Math.round(s.oil) + ' °C</b></div>' + bar(s.oil, 70, 140, 125);
+  if (s.soc > 0) h += '<h3 class="sub2">Ibrido</h3><div class="mrow"><span>Batteria</span><b>' + Math.round(s.soc) + '%</b></div>' + bar(s.soc / 100, 0, 1, 2, '#64D2FF');
+  else if (!C.hy) h += '<p class="k" style="margin:14px 0 0">Le ' + C.n + ' non hanno il sistema ibrido.</p>';
+  return h;
+}
+function elHtml(){
+  const s = R.s, rows = [['Controllo trazione', s.tc, s.tcMax], ['Slittamento TC', s.tcSlip, 0], ['Taglio TC', s.tcCut, 0], ['ABS', s.abs, s.absMax], ['Mappa motore', s.map, s.mapMax], ['Migrazione freno', s.migration, 0], ['Barra antirollio ant.', s.arbF, 0], ['Barra antirollio post.', s.arbR, 0]];
+  return '<div class="bbias"><span class="k">Ripartizione freni</span><b>' + (s.bias === s.bias ? nf(s.bias, 1) + '% ant.' : '–') + '</b></div><div class="elg">' + rows.map(r => '<div class="erow"><span>' + r[0] + '</span><span class="ev">' + (r[2] ? '<b>' + r[1] + '</b> su ' + r[2] : r[1] != null && r[1] === r[1] ? '<b>' + r[1] + '</b>' : 'non c\'è') + '</span>' + (r[2] ? '<span class="pips" style="--n:' + r[2] + '">' + Array.from({length: r[2]}, (_, k) => '<i' + (k < r[1] ? ' class="on"' : '') + '></i>').join('') + '</span>' : '') + '</div>').join('') + '</div>';
+}
+function brHtml(){
+  const s = R.s;
+  return '<table class="tb"><thead><tr><th></th><th class="r">Freno</th><th class="r">Pressione</th><th class="r">Gomma</th></tr></thead><tbody>' + [0, 1, 2, 3].map(k => { const w = wheel(s, k); return '<tr><td style="white-space:nowrap">' + TYN[k] + '</td><td class="m r">' + (w.brake === w.brake ? Math.round(w.brake) + '°' : '–') + '</td><td class="m r">' + (w.press === w.press ? Math.round(w.press) + ' kPa' : '–') + '</td><td class="m r">' + (w.wear === w.wear ? Math.round(w.wear) + '%' : '–') + '</td></tr>'; }).join('') + '</tbody></table>';
+}
+function paintEnergy(){
+  const s = R.s, E = energyNow(s), S = E.S;
+  const ring = (id, f) => { $('#' + id).style.strokeDashoffset = (314.16 * (1 - clamp(f, 0, 1))).toFixed(1); };
+  ring('aRE', E.frac); $('#aVE').textContent = E.ve ? Math.round(s.ve) + '%' : nf(s.fuel, 1) + ' L'; $('#aLE').textContent = E.ve ? 'Energia virtuale' : 'Carburante';
+  if (E.ve){ ring('aRF', s.fuelCap > 0 ? s.fuel / s.fuelCap : 0); $('#aVF').textContent = Math.round(s.fuel) + ' L'; $('#aLF').textContent = 'Carburante'; }
+  else { ring('aRF', s.soc > 0 ? s.soc / 100 : 0); $('#aVF').textContent = s.soc > 0 ? Math.round(s.soc) + '%' : '–'; $('#aLF').textContent = 'Batteria'; }
+  $('#aStint').textContent = 'Soste fatte: ' + (s.stops || 0);
+  const rows = [['Consumo medio, ultimi giri', E.per > 0 ? (E.ve ? nf(E.per, 2) + '% al giro' : nf(E.per, 2) + ' L al giro') : '–'], ['Giri con quello che resta', E.lapsE === E.lapsE ? nf(E.lapsE, 1) : '–'], ['Giri alla fine, circa', S.lapsToGo > 0 ? String(Math.round(S.lapsToGo)) : '–'], ['Soste ancora da fare', S.stops != null ? String(S.stops) : '–']];
+  if (E.ve) rows.push(['Carburante nel serbatoio', nf(s.fuel, 1) + ' L']);
+  $('#aKv').innerHTML = rows.map(r => '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>').join('');
+  $('#aBox').textContent = S.pitLap ? 'Giro ' + S.pitLap : S.lapsToGo > 0 && E.lapsE >= S.lapsToGo ? 'Non serve' : '–';
+  $('#aNext').innerHTML = R.done ? 'Sessione finita.' : S.pitLap ? '<b>' + (S.pitLap <= s.lap + 1 ? 'Rientra a fine giro.' : 'Tra ' + (S.pitLap - s.lap - 1) + ' giri.') + '</b> ' + (S.fuelToAdd > 0 ? 'Da aggiungere circa ' + nf(S.fuelToAdd, 1) + ' L per arrivare alla fine.' : '') : S.lapsToGo > 0 && E.lapsE >= S.lapsToGo ? 'Con quello che hai arrivi alla fine.' : 'Servono un paio di giri completi per i calcoli.';
+}
+function paintAuto(c){
+  const s = R.s;
+  if (tab === 'gomme'){
+    $('#auSub').textContent = '#' + c.num + ' ' + c.model + ' · ' + c.drv + (s.inPits ? ' · ai box' : '');
+    $('#auCmp').textContent = (s.compF || '–') + (s.compR && s.compR !== s.compF ? ' / ' + s.compR : '');
+    paintCar($('#auCar'), c, 'big');
+    const ws = [0, 1, 2, 3].map(k => wheel(s, k).wear).filter(v => v === v), aw = ws.length ? ws.reduce((a, b) => a + b, 0) / ws.length : NaN, ty = $('#tyAvg');
+    ty.textContent = aw === aw ? Math.round(aw) + '%' : '–'; ty.style.color = aw > 60 ? '#fff' : aw > 40 ? '#FFD60A' : '#FF453A';
+    const S = s.strategy || {};
+    $('#tyAge').textContent = S.wearPerLap && S.wearPerLap.length ? 'Usura al giro ' + S.wearPerLap.map(v => nf(v, 1)).join(' · ') + '%' : 'Usura al giro: serve un giro completo';
+    $('#auBr').innerHTML = brHtml();
+  } else if (tab === 'danni'){
+    const dn = s.dents || [], flat = (s.wheels || []).some(w => w.flat), st = !dn.some(Boolean) && !flat ? ['ok', 'Nessun danno'] : dn.some(v => v >= 2) || flat ? ['hv', 'Danni pesanti'] : ['lt', 'Danni leggeri'], el = $('#auStat');
+    el.className = 'dstat ' + st[0]; el.textContent = st[1];
+    paintCar($('#dmCar'), c, 'dmg');
+    $('#auDmg').innerHTML = dmgHtml(); $('#auImp').innerHTML = impHtml();
+  } else if (tab === 'energia') paintEnergy();
+  else if (tab === 'motore'){ $('#auEng').innerHTML = engHtml(); $('#auEl').innerHTML = elHtml(); }
+}
+// ---------- volante, pedali e classifica ----------
+function vCar(){ return R.you; }
+function vDraw(){
+  const x = vCanvas(), s = R.s, P = RL.ps, c = R.you, inP = !!s.inPits;
+  const W = 800, H = 512;
+  const F = (w, sz) => { x.font = w + ' ' + sz + 'px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; };
+  const box = (bx, by, bw, bh, lab, val, col, bg, vs) => {
+    x.fillStyle = bg || '#10141a'; x.fillRect(bx, by, bw, bh); if (!bg){ x.strokeStyle = '#2b333e'; x.lineWidth = 2; x.strokeRect(bx + 1, by + 1, bw - 2, bh - 2); }
+    F(600, 25); x.fillStyle = bg ? 'rgba(0,0,0,.72)' : '#9aa7b6'; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText(lab, bx + 9, by + 6, bw - 16);
+    F(700, vs || Math.min(50, bh - 30)); x.fillStyle = col || '#fff'; x.textAlign = 'right'; x.textBaseline = 'alphabetic'; x.fillText(val, bx + bw - 9, by + bh - 10, bw - 14);
+  };
+  x.fillStyle = '#04060a'; x.fillRect(0, 0, W, H);
+  const q = v => v === v && v != null ? String(v) : '–';
+  [['TC', s.tc], ['TAGLIO', s.tcCut], ['ABS', s.absMax ? s.abs : '–'], ['MAPPA', s.map], ['FRENI', s.bias === s.bias ? nf(s.bias, 1) : '–'], ['MIG', s.migration]].forEach((r, k) => box(6 + k * 132, 6, 126, 80, r[0], q(r[1]), '#fff', null, 48));
+  ['AS', 'AD', 'PS', 'PD'].forEach((n, k) => { const w = wheel(s, k), t = tAvg(w), bx = 6 + (k % 2) * 130, by = 94 + Math.floor(k / 2) * 106; box(bx, by, 124, 100, n + ' ' + (w.press === w.press ? Math.round(w.press) : ''), t === t ? Math.round(t) + '°' : '–', t === t ? tcol(t) : '#fff', null, 52); });
+  const E = energyNow(s);
+  box(6, 306, 254, 98, E.ve ? 'ENERGIA' : 'BENZINA', (E.ve ? Math.round(s.ve) + '%' : Math.round(s.fuel) + ' L') + (E.lapsE === E.lapsE ? '  ' + nf(E.lapsE, 1) + ' g' : ''), E.frac > .3 ? '#fff' : E.frac > .12 ? '#FFD60A' : '#FF453A', null, 48);
+  x.fillStyle = inP ? '#0A84FF' : '#f4f6f8'; x.fillRect(268, 94, 264, 216);
+  F(700, 220); x.fillStyle = inP ? '#fff' : '#000'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText(gearS(P.gear), 400, 280);
+  box(268, 316, 264, 88, 'KM/H', String(Math.round(P.speed || 0)), '#fff', null, 58);
+  const dl = s.best > 0 && !inP && P.delta === P.delta ? P.delta : null;
+  box(540, 94, 254, 112, 'DELTA', dl == null ? '–' : sg(dl, 2), dl == null ? '#fff' : dl < 0 ? '#30D158' : '#FF453A', null, 66);
+  box(540, 212, 254, 94, 'ULTIMO', lt(s.last), '#fff', null, 46);
+  box(540, 312, 254, 92, 'MIGLIORE', lt(s.best), '#BF5AF2', null, 46);
+  const oc = order().filter(o => o.cls === c.cls), pos = oc.indexOf(c);
+  box(6, 412, 300, 94, 'GIRO ' + (s.lap + 1), R.done ? 'FINE' : lt(lapNow(s)), '#fff', null, 56);
+  box(312, 412, 170, 94, 'POS', 'P' + (pos + 1), '#fff', null, 56);
+  const ah = oc[pos - 1], S = s.strategy || {};
+  let msg = ['DAVANTI', ah ? (gapLaps(ah, c) >= 1 ? '+' + gapLaps(ah, c) + (gapLaps(ah, c) === 1 ? ' GIRO' : ' GIRI') : '+' + nf(Math.max(0, gapSec(ah, c)), 1) + ' s') : 'IN TESTA', '#fff', null];
+  if (s.limiter || inP) msg = ['BOX', 'LIMITATORE', '#fff', '#0A84FF'];
+  else if (R.done) msg = ['SESSIONE', 'FINITA', '#000', '#f4f6f8'];
+  else if (R.flag) msg = ['BANDIERA', 'GIALLA', '#000', '#FFD60A'];
+  else if (s.lapInvalid) msg = ['GIRO', 'NON VALIDO', '#fff', '#FF453A'];
+  else if (S.pitLap && S.pitLap <= s.lap + 1) msg = [E.ve ? 'ENERGIA' : 'BENZINA', 'BOX ADESSO', '#fff', '#FF453A'];
+  box(488, 412, 306, 94, msg[0], msg[1], msg[2], msg[3], 50);
+  if (VW.tex) VW.tex.needsUpdate = true;
+}
+function wLeds(c, now){
+  const s = R.s, f = s.maxRpm > 0 ? clamp(((RL.ps.rpm || 0) - s.maxRpm * .55) / (s.maxRpm * .45), 0, 1) : 0, on = Math.round(f * 10), blink = s.limiter ? (Math.floor(now / 140) % 2 ? 2 : 1) : f > .97 ? (Math.floor(now / 70) % 2 ? 2 : 1) : 0;
+  const col = k => blink === 1 ? '#0A84FF' : blink === 2 ? '#15171b' : k < on ? (k < 3 ? '#30D158' : k < 7 ? '#FF453A' : '#0A84FF') : '#1d1f23';
+  const key = on + '|' + blink; if (key === WH.ledKey) return; WH.ledKey = key;
+  if (WH.ledCtx){ const x = WH.ledCtx; x.fillStyle = '#08090b'; x.fillRect(0, 0, 512, 64); for (let k = 0; k < 10; k++){ x.beginPath(); x.arc(28 + k * 50.6, 32, 19, 0, Math.PI * 2); x.fillStyle = col(k); x.fill(); } WH.ledTex.needsUpdate = true; }
+  WH.leds.forEach((m, k) => m.material.color.set(col(k)).convertSRGBToLinear());
+}
+function frameWheel(dt, now){
+  if (!WH.ready || !WH.grp || !R) return;
+  const st = -(RL.ps.steer || 0);
+  const kk = 1 - Math.exp(-dt * 10), kv = 1 - Math.exp(-dt * 7);
+  WH.ang += (st * 4.712 - WH.ang) * kk; WH.yaw += (WH.yawT - WH.yaw) * kv; WH.pitch += (WH.pitchT - WH.pitch) * kv;
+  WH.grp.rotation.set(0, 0, WH.ang);
+  const cam = WH.cam, a = cam.aspect || 1, hv = Math.tan(cam.fov * Math.PI / 360), dd = Math.max(WH.R / (hv * .96), .5 / (hv * a * .9)), pt = .1 + WH.pitch;
+  cam.position.set(Math.sin(WH.yaw) * Math.cos(pt) * dd, Math.sin(pt) * dd, Math.cos(WH.yaw) * Math.cos(pt) * dd); cam.lookAt(0, 0, 0);
+  wLeds(R.you, now);
+  WH.rd.render(WH.sc, cam);
+}
+function updVInputs(){
+  const s = R.s, P = RL.ps, th = clamp(P.thr || 0, 0, 1), br = clamp(P.brk || 0, 0, 1), st = -(P.steer || 0);
+  $('#vpT').style.height = (th * 100).toFixed(1) + '%'; $('#vpTv').textContent = Math.round(th * 100) + '%';
+  $('#vpB').style.height = (br * 100).toFixed(1) + '%'; $('#vpBv').textContent = Math.round(br * 100) + '%';
+  const w = Math.abs(st) * 50; $('#vSt').style.cssText = st > 0 ? 'left:' + (50 - w).toFixed(1) + '%;width:' + w.toFixed(1) + '%' : 'left:50%;width:' + w.toFixed(1) + '%';
+  $('#vStv').textContent = Math.abs(st) < .02 ? '0%' : Math.round(Math.abs(st) * 100) + '% ' + (st > 0 ? 'sx' : 'dx');
+  const eb = $('#vErr');
+  if (s.tcOn || s.absOn){ eb.hidden = false; eb.textContent = s.absOn ? 'ABS' : 'TC'; eb.style.background = s.absOn ? '#FF9F0A' : '#FFD60A'; } else eb.hidden = true;
+}
+function updVHud(){
+  const c = R.you, s = R.s, C = CLS[c.cls], oc = order().filter(o => o.cls === c.cls);
+  $('#h4Car').innerHTML = '<b>#' + esc(c.num) + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (s.inPits ? 'Ai box' : Math.round(RL.ps.speed || 0) + ' km/h · marcia ' + gearS(RL.ps.gear)) + '</span>';
+}
+function standRows(list, me, max){
+  let rows = list.map((c, k) => ({c, k}));
+  if (max && rows.length > max){ const mi = list.indexOf(me), a = clamp(mi - Math.floor(max / 2), 0, rows.length - max); rows = rows.filter(r => r.k < 3 || (r.k >= a + 3 && r.k < a + max)); }
+  let prev = -1;
+  return rows.map(({c, k}) => {
+    const C = CLS[c.cls], gap = k === 0 ? 'In testa' : gapStr(list[k - 1], c), sep = prev >= 0 && k > prev + 1 ? ' sep' : ''; prev = k;
+    return '<li class="' + (c === me ? 'me' : c.team ? 'tm' : '') + sep + '"><span class="m">' + (k + 1) + '</span><span class="nm"><i style="background:' + C.col + '"></i><b>#' + esc(c.num) + '</b> ' + esc(c.drv) + '</span><span class="m g">' + (c.pit ? 'box' : gap) + '</span><span class="m l">' + lt(c.last) + '</span></li>';
+  }).join('');
+}
+// ---------- 3D: auto vere sulla pista disegnata dal gioco ----------
+function placeCar(c){
+  const m = c.m3, T = R.T, N = T.N;
+  const i = Math.floor(c.fi) % N, j = (i + 1) % N, f = c.fi - Math.floor(c.fi), k2 = (i + 2) % N;
+  if (c.pit && c.x != null){ m.position.set(c.x, 0, c.z); m.rotation.y = Math.atan2(-T.tz[i], T.tx[i]); return; }
+  m.position.set(T.x[i] + (T.x[j] - T.x[i]) * f + T.nx[i] * c.lat, 0, T.z[i] + (T.z[j] - T.z[i]) * f + T.nz[i] * c.lat);
+  m.rotation.y = Math.atan2(-(T.z[k2] - T.z[i]), T.x[k2] - T.x[i]);
+}
+function upd3DHud(){
+  const G = G3; if (!G || !R) return;
+  const h = $('#h3Car');
+  if (G.cmp.on){ h.innerHTML = '<b>Confronto traiettorie</b><span><span class="lA">A</span> e <span class="lB">B</span> partono insieme dal traguardo</span>'; return; }
+  const c = R.cars[G.focus] || R.you, C = CLS[c.cls], oc = order().filter(o => o.cls === c.cls);
+  h.innerHTML = '<b>#' + esc(c.num) + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (c.pit ? 'Ai box' : Math.round(c.you ? RL.ps.speed || 0 : c.v * 3.6) + ' km/h' + (c.you ? ' · marcia ' + gearS(RL.ps.gear) + ' · ' + lt(lapNow(R.s)) : '')) + '</span>';
+}
+function updCList(){
+  const G = G3, el = $('#cList'); if (!el || !R) return;
+  const ord = order(), f = G ? G.focus : R.you.k;
+  el.innerHTML = ord.map((c, k) => '<button type="button" data-k="' + c.k + '" aria-pressed="' + (c.k === f) + '"><span class="m">P' + (k + 1) + '</span><span><span class="cn"><span class="cdot" style="background:' + CLS[c.cls].col + '"></span><b>#' + esc(c.num) + '</b> ' + esc(c.drv) + '</span><small>' + esc(c.model) + '</small></span><span class="m">' + (c.pit ? 'box' : k ? gapStr(ord[0], c) : '') + '</span></button>').join('');
+}
+// la linea colorata: il giro vero più recente del pilota (velocità o pedali)
+function buildLine3D(){
+  const G = G3, T = R.T;
+  if (G.line){ G.grp.remove(G.line); G.line.geometry.dispose(); G.line = null; }
+  const lg = $('#lyLeg');
+  if (!prefs.line || G.cmp.on){ lg.innerHTML = ''; return; }
+  const c = R.cars[G.focus] || R.you, lap = c.you ? lastLapT() : null, p = lap ? lapProf(lap, () => { if (G3 && view === 'traiettorie') buildLine3D(); }) : null;
+  if (!p){ lg.innerHTML = '<span class="k">' + (c.you ? 'La linea compare dopo il primo giro completo.' : 'La linea c\'è solo per i piloti collegati con il programma.') + '</span>'; return; }
+  const N = T.N, idx = [];
+  for (let i = 0; i <= N; i++) idx.push(i % N);
+  const g = rib(T, idx, .065, i => p.n[i] - .24, i => p.n[i] + .24, 8);
+  let v0 = 1e9, v1 = 0; for (let i = 0; i < N; i++){ v0 = Math.min(v0, p.v[i]); v1 = Math.max(v1, p.v[i]); }
+  const ramp = RAMP.map(h => new THREE.Color(h)), cc = new THREE.Color(), cols = new Float32Array((N + 1) * 6);
+  for (let k = 0; k <= N; k++){
+    const i = k % N;
+    if (prefs.col === 'ped') cc.set(p.brk[i] > .04 ? 0xFF453A : p.thr[i] > .9 ? 0x30D158 : 0xFFD60A);
+    else { const f = clamp((p.v[i] - v0) / Math.max(1, v1 - v0), 0, 1) * 4, j = Math.min(3, Math.floor(f)); cc.copy(ramp[j]).lerp(ramp[j + 1], f - j); }
+    cols.set([cc.r, cc.g, cc.b, cc.r, cc.g, cc.b], k * 6);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  G.line = new THREE.Mesh(g, mats().line); G.grp.add(G.line);
+  lg.innerHTML = (prefs.col === 'ped' ? '<div class="gradl" style="justify-content:flex-start;gap:14px"><span><i class="cdot" style="background:#30D158"></i>gas pieno</span><span><i class="cdot" style="background:#FFD60A"></i>parziale</span><span><i class="cdot" style="background:#FF453A"></i>freno</span></div>' : '<div class="grad" style="background:linear-gradient(90deg,' + RAMP.join(',') + ')"></div><div class="gradl"><span>' + Math.round(v0 * 3.6) + ' km/h</span><span>' + Math.round(v1 * 3.6) + ' km/h</span></div>') + '<span class="k">Giro ' + lap.lap + ' · ' + lt(lap.time) + '</span>';
+}
+// ---------- analisi dei giri veri: grafici, curve, settori e micro errori ----------
+const AN = {a: '', b: '', opts: [], cache: {}, d: null, cur: -1};
+const lapById = id => RL.laps.find(l => 'L' + l.id === id);
+// i giri da confrontare: quelli del pilota guardato (con la traccia) e il migliore di ogni altro pilota con lo stesso codice
+function lapOpts(){
+  const o = [], me = TM.drv.find(d => d.id === RL.pid), myName = me ? me.name : R.you.drv, trk = R.s.track, t0 = Date.now() - (R.s.et || 0) * 1000 - 90000;
+  const when = l => l.ts >= t0 ? '' : ' · ' + tmAgo(l.ts);
+  const ls = lapsHere().filter(l => l.has_trace), cl = ls.filter(cleanLap);
+  const best = cl.length ? cl.reduce((a, b) => b.time < a.time ? b : a) : null, grp = myName + ' · ' + trk;
+  if (best) o.push({id: 'L' + best.id, grp, label: 'Migliore · ' + lt(best.time) + ' (giro ' + best.lap + when(best) + ')', lap: best, drv: myName, sh: 'giro ' + best.lap});
+  ls.slice(-15).reverse().forEach(l => { if (l !== best) o.push({id: 'L' + l.id, grp, label: 'Giro ' + l.lap + ' · ' + lt(l.time) + (l.pit ? ' · box' : l.invalid ? ' · non valido' : '') + when(l), lap: l, drv: myName, sh: 'giro ' + l.lap}); });
+  for (const d of TM.drv){
+    if (d.id === RL.pid) continue;
+    const cs = (SQ.laps[d.id] || []).filter(l => l.has_trace && l.track === trk && cleanLap(l));
+    if (!cs.length) continue;
+    const b = cs.reduce((a, x) => x.time < a.time ? x : a);
+    o.push({id: 'L' + b.id, grp: 'Altri piloti · ' + trk, label: d.name + ', migliore · ' + lt(b.time) + ' · ' + carModel(b.car), lap: b, drv: d.name, sh: d.name});
+  }
+  return o;
+}
+function getLap(id){
+  const o = AN.opts.find(x => x.id === id); if (!o) return null;
+  const p = lapProf(o.lap, () => { if (R && view === 'analisi') drawAnalisi(); if (R && G3 && G3.cmp.on) setCmp(true); });
+  return p ? {p, pace: 1, T: p.T, cls: mapCls(o.lap.cls), drv: o.drv, sh: o.sh, label: o.label, lap: o.lap} : null;
+}
+function anaPrep(){
+  AN.opts = lapOpts();
+  const has = id => AN.opts.some(o => o.id === id);
+  if (!has(AN.a)) AN.a = (AN.opts[0] || {}).id || '';
+  if (!has(AN.b) || AN.b === AN.a){ const ob = AN.opts.find(o => o.id !== AN.a); AN.b = ob ? ob.id : ''; }
+  const html = sel => { const groups = []; AN.opts.forEach(o => { let g = groups.find(x => x.n === o.grp); if (!g) groups.push(g = {n: o.grp, o: []}); g.o.push(o); }); return groups.map(g => '<optgroup label="' + esc(g.n) + '">' + g.o.map(o => '<option value="' + esc(o.id) + '"' + (o.id === sel ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</optgroup>').join(''); };
+  $('#aA').innerHTML = html(AN.a); $('#aB').innerHTML = html(AN.b); $('#c3A').innerHTML = html(AN.a); $('#c3B').innerHTML = html(AN.b);
+}
+function drawAnalisi(){
+  if (!R) return;
+  anaPrep();
+  const A = getLap(AN.a), B = getLap(AN.b), T = R.T;
+  $('#aSub').textContent = R.s.track + ' · ' + CLS[R.you.cls].n + ' · ' + nf(T.L / 1000, 2) + ' km, ' + T.corners.length + ' curve';
+  if (!A || !B){
+    AN.d = null; ['#aKpi', '#aSec', '#aCor'].forEach(q => { $(q).innerHTML = ''; }); ['chD', 'chV', 'chT', 'chB', 'chG'].forEach(q => { const v = $('#' + q + ' svg'); v.innerHTML = ''; v._m = null; $('#rd' + q.slice(2)).textContent = ''; }); $('#aMap').innerHTML = '';
+    $('#aFind').textContent = $('#aFind2').textContent = AN.opts.length < 2 ? 'Servono almeno due giri completi con la traccia, su questa pista: arrivano da soli mentre il pilota gira.' : 'Carico i giri…';
+    return;
+  }
+  const N = T.N, st = 2, n = Math.floor(N / st) + 1, d = {n, st, x: new Float32Array(n), dl: new Float32Array(n), vA: new Float32Array(n), vB: new Float32Array(n), tA: new Float32Array(n), tB: new Float32Array(n), bA: new Float32Array(n), bB: new Float32Array(n), gA: new Float32Array(n), gB: new Float32Array(n), A, B};
+  for (let k = 0; k < n; k++){
+    const i = Math.min(N, k * st), j = i % N;
+    d.x[k] = i * T.ds; d.dl[k] = B.p.t[i] - A.p.t[i];
+    d.vA[k] = A.p.v[j] * 3.6; d.vB[k] = B.p.v[j] * 3.6;
+    d.tA[k] = A.p.thr[j] * 100; d.tB[k] = B.p.thr[j] * 100; d.bA[k] = A.p.brk[j] * 100; d.bB[k] = B.p.brk[j] * 100; d.gA[k] = A.p.gear[j]; d.gB[k] = B.p.gear[j];
+  }
+  AN.d = d;
+  const cor = T.corners.map(c => {
+    const a = Math.round(c.apex / st), k0 = Math.max(0, a - 20), k1 = Math.min(n - 1, a + 12);
+    let mA = 1e9, mB = 1e9; for (let k = Math.max(0, a - 4); k <= Math.min(n - 1, a + 4); k++){ mA = Math.min(mA, d.vA[k]); mB = Math.min(mB, d.vB[k]); }
+    const bp = arr => { for (let k = a; k > Math.max(1, a - 40); k--) if (arr[k] > 5 && arr[k - 1] <= 5) return (a - k) * st * T.ds || null; return null; };
+    return {c, dt: d.dl[k1] - d.dl[k0], mA, mB, pA: bp(d.bA), pB: bp(d.bB)};
+  });
+  const tot = d.dl[n - 1], bFast = tot < 0, nameA = 'A (' + A.sh + ')', nameB = 'B (' + B.sh + ')';
+  const key = cor.slice().sort((x, y) => bFast ? x.dt - y.dt : y.dt - x.dt)[0];
+  let tx = (bFast ? nameB : nameA) + ' è più veloce di ' + nf(Math.abs(tot), 3) + ' secondi.';
+  if (key && Math.abs(key.dt) > .005){
+    const w = bFast ? 'B' : 'A', why = [];
+    const late = bFast ? (key.pA != null && key.pB != null ? key.pA - key.pB : 0) : (key.pA != null && key.pB != null ? key.pB - key.pA : 0);
+    if (late > 3) why.push('frena ' + Math.round(late) + ' m più tardi');
+    const dv = bFast ? key.mB - key.mA : key.mA - key.mB;
+    if (dv > 1) why.push('porta ' + Math.round(dv) + ' km/h in più a centro curva');
+    tx += ' La differenza più grande è in curva ' + key.c.n + ': ' + w + ' guadagna ' + nf(Math.abs(key.dt), 3) + ' s' + (why.length ? ' (' + why.join(' e ') + ')' : '') + '.';
+  }
+  $('#aFind').textContent = tx; $('#aFind2').textContent = tx;
+  $('#aKpi').innerHTML = '<div class="kpi"><span class="k lA">Giro A</span><b>' + lt(A.T) + '</b></div><div class="kpi"><span class="k lB">Giro B</span><b>' + lt(B.T) + '</b></div><div class="kpi"><span class="k">Differenza B − A</span><b>' + sg(B.T - A.T) + '</b></div>';
+  const secs = L => [L.p.tS[0], L.p.tS[1] - L.p.tS[0], L.T - L.p.tS[1]], sa = secs(A), sb = secs(B);
+  $('#aSec').innerHTML = [0, 1, 2].map(k => { const dd = sb[k] - sa[k], bf = dd < 0; return '<article class="tl sct"><span class="lb">Settore ' + (k + 1) + '</span><b class="' + (bf ? 'lB' : 'lA') + '">' + sg(dd) + '</b><span class="lb2">' + (Math.abs(dd) < 5e-4 ? 'Uguali' : (bf ? 'B' : 'A') + ' più veloce') + '</span><div class="sab"><div><span class="lA">A</span><b>' + lt(sa[k]) + '</b></div><div><span class="lB">B</span><b>' + lt(sb[k]) + '</b></div></div></article>'; }).join('');
+  const hot = cor.slice().sort((x, y) => Math.abs(y.dt) - Math.abs(x.dt)).slice(0, 3);
+  $('#aCor').innerHTML = '<thead><tr><th>Curva</th><th class="r">Vel. minima A</th><th class="r">Vel. minima B</th><th class="r hm">Frenata A</th><th class="r hm">Frenata B</th><th class="r">Tempo B − A</th></tr></thead><tbody>' + cor.map(o => '<tr class="' + (hot.includes(o) ? 'hot' : '') + '"><td>Curva ' + o.c.n + ' <span class="k">' + (o.c.dir > 0 ? 'sinistra' : 'destra') + '</span></td><td class="m r">' + Math.round(o.mA) + '</td><td class="m r">' + Math.round(o.mB) + '</td><td class="m r hm">' + (o.pA != null ? Math.round(o.pA) + ' m' : '–') + '</td><td class="m r hm">' + (o.pB != null ? Math.round(o.pB) + ' m' : '–') + '</td><td class="m r ' + (o.dt < 0 ? 'lB' : 'lA') + '">' + sg(o.dt) + '</td></tr>').join('') + '</tbody>';
+  drawCharts(); drawAMap(); setCur(AN.cur >= 0 && AN.cur < n ? AN.cur : Math.round(n * .3));
+}
+// ---------- micro errori: ogni giro confrontato con il migliore, curva per curva ----------
+const ERRT = {
+  lock: {n: 'Bloccaggio', s: 'FRENO', b: 'BLOCCAGGIO', c: '#FF453A', w: 'Freno al massimo e velocità che crolla: le ruote davanti si bloccano.', fix: 'Premi forte ma rilascia un poco appena senti il bloccaggio.'},
+  late: {n: 'Frenata lunga', s: 'FRENO', b: 'TROPPO TARDI', c: '#FF9F0A', w: 'Frenata più tardi del tuo giro migliore: l\'auto allarga e esci più piano.', fix: 'Anticipa la frenata di qualche metro: esci più forte.'},
+  early: {n: 'Frenata presto', s: 'FRENO', b: 'TROPPO PRESTO', c: '#0A84FF', w: 'Frenata prima del tuo giro migliore: perdi velocità sul rettilineo.', fix: 'Prova a frenare qualche metro più avanti, come nel giro migliore.'},
+  spin: {n: 'Pattinamento', s: 'GAS', b: 'PATTINA', c: '#FFD60A', w: 'Gas aperto ma l\'auto accelera meno del giro migliore: le ruote dietro pattinano.', fix: 'Apri il gas più dolce finché lo sterzo non torna dritto.'},
+  lift: {n: 'Gas alzato', s: 'GAS', b: 'ALZATO', c: '#64D2FF', w: 'Piede alzato dove nel giro migliore tenevi il gas: l\'auto perde velocità.', fix: 'Tieni un filo di gas costante fino all\'apice.'},
+  steer: {n: 'Troppo sterzo', s: 'STERZO', b: 'SOTTOSTERZO', c: '#BF5AF2', w: 'Più sterzo del giro migliore e meno velocità a centro curva: le gomme davanti scivolano.', fix: 'Entra un poco più piano e gira meno il volante.'}
+};
+const ERRK = ['lock', 'late', 'early', 'spin', 'lift', 'steer'];
+// gli errori di un giro rispetto al giro di riferimento
+function findErrs(T, P, ref){
+  const N = T.N, ix = i => ((i % N) + N) % N, out = [];
+  T.corners.forEach((c, ci) => {
+    if (c.r > 900) return;
+    const ap = c.apex, a = ap - 45, b = ap + 25;
+    const loss = (P.t[ix(b)] - P.t[ix(a)] + (ix(b) < ix(a) ? P.T : 0)) - (ref.t[ix(b)] - ref.t[ix(a)] + (ix(b) < ix(a) ? ref.T : 0));
+    if (!(loss > .06)) return;
+    const bp = Q => { for (let d = -60; d <= 0; d++) if (Q.brk[ix(ap + d)] > .2) return d; return null; };
+    let mv = 1e9, mr = 1e9, sp = 0, sr = 0, thMin = 1, trMin = 1, bMax = 0;
+    for (let d = -6; d <= 6; d++){ mv = Math.min(mv, P.v[ix(ap + d)]); mr = Math.min(mr, ref.v[ix(ap + d)]); }
+    for (let d = -20; d <= 10; d++){ sp = Math.max(sp, Math.abs(P.str[ix(ap + d)] || 0)); sr = Math.max(sr, Math.abs(ref.str[ix(ap + d)] || 0)); }
+    for (let d = -8; d <= 4; d++){ thMin = Math.min(thMin, P.thr[ix(ap + d)]); trMin = Math.min(trMin, ref.thr[ix(ap + d)]); }
+    for (let d = -40; d <= 0; d++) bMax = Math.max(bMax, P.brk[ix(ap + d)]);
+    const ex = P.v[ix(ap + 22)] - P.v[ix(ap + 4)], er = ref.v[ix(ap + 22)] - ref.v[ix(ap + 4)];
+    let thE = 0, trE = 0; for (let d = 4; d <= 22; d++){ thE += P.thr[ix(ap + d)]; trE += ref.thr[ix(ap + d)]; }
+    const bpP = bp(P), bpR = bp(ref);
+    let k;
+    if (bpP != null && bpR != null && bpP - bpR >= 4 && mv < mr - 1) k = 'late';
+    else if (bpP != null && bpR != null && bpR - bpP >= 6) k = 'early';
+    else if (bMax > .97 && mv < mr - 3) k = 'lock';
+    else if (trMin > .35 && thMin < trMin - .3) k = 'lift';
+    else if (thE >= trE - 1 && ex < er - 2) k = 'spin';
+    else if (sp > sr * 1.2 && mv < mr) k = 'steer';
+    else k = mv < mr - 1 ? (bpP != null ? 'late' : 'lift') : 'spin';
+    const ia = k === 'late' || k === 'early' || k === 'lock' ? ap + (bpP || -20) : k === 'spin' ? ap + 4 : ap - 8, ib = k === 'spin' ? ap + 22 : ap + 6;
+    out.push({k, ci, n: c.n, ap, a: ix(ia), b: ix(ib), i: ix(Math.round((ia + ib) / 2)), loss});
+  });
+  return out;
+}
+const ER = {scope: '10', sel: -1};
+function errLaps(){
+  const ref = refLap(), T = R.T; if (!ref) return [];
+  const rp = lapProf(ref, () => { if (view === 'analisi' && tab === 'errori') drawErr(); }); if (!rp) return [];
+  let ls = lapsHere().filter(l => l.has_trace && cleanLap(l) && l.id !== ref.id);
+  if (ER.scope === 'a'){ const L = lapById(AN.a); ls = L && L.id !== ref.id ? [L] : []; }
+  else if (ER.scope !== 'all') ls = ls.slice(-10);
+  const out = [];
+  for (const l of ls){
+    const p = lapProf(l, () => { if (view === 'analisi' && tab === 'errori') drawErr(); }); if (!p) continue;
+    if (p.errRef !== ref.id){ p.err = findErrs(T, p, rp); p.errRef = ref.id; }
+    out.push({n: l.lap, err: p.err, cls: R.you.cls, drv: R.you.drv, mk: () => p, ref: rp});
+  }
+  return out;
+}
+function drawErrTrace(q){
+  const box = $('#eTr'), svg = $('svg', box), W = box.clientWidth, H = box.clientHeight, T = R.T, N = T.N;
+  if (!q || !W || !H){ svg.innerHTML = ''; $('#eTrS').textContent = ''; return; }
+  const o = q.occ[q.occ.length - 1], p = o.L.mk(), e = o.e, ref = o.L.ref;
+  $('#eTrS').textContent = 'Curva ' + q.n + ' · ' + ERRT[e.k].n + (o.L.n ? ' al giro ' + o.L.n : '') + ' · tratteggio: miglior giro';
+  const i0 = e.ap - 46, n = 76, ml = 34, mr = 8, mt = 8, mb = 22, iw = W - ml - mr, ih = H - mt - mb, X = k => ml + k / (n - 1) * iw, Yv = v => mt + ih - v * ih;
+  const line = (arr, col, w, dash) => { let s = ''; for (let k = 0; k < n; k++) s += (k ? 'L' : 'M') + X(k).toFixed(1) + ' ' + Yv(arr[((i0 + k) % N + N) % N]).toFixed(1); return '<path d="' + s + '" fill="none" stroke="' + col + '" stroke-width="' + w + '"' + (dash ? ' stroke-dasharray="5 4" stroke-opacity=".7"' : '') + ' stroke-linejoin="round"/>'; };
+  const ka = ((e.a - i0) % N + N) % N, kb = ((e.b - i0) % N + N) % N;
+  let h = '<rect x="' + X(Math.min(ka, n - 1)).toFixed(1) + '" y="' + mt + '" width="' + Math.max(2, X(Math.min(kb, n - 1)) - X(Math.min(ka, n - 1))).toFixed(1) + '" height="' + ih + '" fill="' + ERRT[e.k].c + '" fill-opacity=".16"/>';
+  for (const v of [0, .5, 1]) h += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Yv(v).toFixed(1) + '" y2="' + Yv(v).toFixed(1) + '" stroke="#26272C"/><text x="' + (ml - 6) + '" y="' + (Yv(v) + 4).toFixed(1) + '" text-anchor="end" font-size="12" fill="#9AA1AB">' + Math.round(v * 100) + '%</text>';
+  const ax = X(((q.ap - i0) % N + N) % N); h += '<line x1="' + ax.toFixed(1) + '" x2="' + ax.toFixed(1) + '" y1="' + mt + '" y2="' + (mt + ih) + '" stroke="#55585F" stroke-dasharray="3 3"/><text x="' + ax.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="#9AA1AB">apice</text>';
+  h += line(ref.thr, '#30D158', 2, true) + line(ref.brk, '#FF453A', 2, true) + line(p.thr, '#30D158', 2.6) + line(p.brk, '#FF453A', 2.6);
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.innerHTML = h;
+}
+// ---------- strategia: il calcolo parte dai numeri veri ----------
+function stratDefaults(){
+  if (!R) return {h: 6, lap: 120, cons: 4, pit: 25, ref: 32, tyre: 13};
+  const s = R.s, S = s.strategy || {}, E = energyNow(s), cl = lapsHere().filter(cleanLap).slice(-6);
+  const lap = S.avgLap > 0 ? S.avgLap : cl.length ? cl.reduce((a, l) => a + l.time, 0) / cl.length : s.best > 0 ? s.best : 120;
+  const cons = E.ve ? (S.vePerLap > 0 ? S.vePerLap : 4) : (S.fuelPerLap > 0 && s.fuelCap > 0 ? S.fuelPerLap / s.fuelCap * 100 : 4);
+  const h = s.remaining > 0 ? Math.max(.5, Math.round((s.et + s.remaining) / 1800) / 2) : 6;
+  return {h, lap, cons: +cons.toFixed(2), pit: 25, ref: 32, tyre: 13};
+}
+function updStratNow(){
+  if (!R){ $('#sNowT').textContent = 'Nessun pilota in pista'; $('#sNow').innerHTML = '<p class="note" style="margin:0">' + 'I numeri di adesso arrivano quando un pilota con il tuo codice è in pista.' + '</p>'; return; }
+  const s = R.s, S = s.strategy || {}, E = energyNow(s), c = R.you;
+  $('#sNowT').textContent = '#' + c.num + ' ' + c.drv + ' · giro ' + (s.lap + 1);
+  const tiles = [[E.ve ? 'Energia adesso' : 'Carburante adesso', E.ve ? Math.round(s.ve) + '%' : nf(s.fuel, 1) + ' L', E.lapsE === E.lapsE ? nf(E.lapsE, 1) + ' giri con quello che resta' : 'serve un giro per il consumo'],
+    ['Box consigliato', S.pitLap ? 'Giro ' + S.pitLap : S.lapsToGo > 0 && E.lapsE >= S.lapsToGo ? 'Non serve' : '–', S.pitLap ? (S.pitLap <= s.lap + 1 ? 'a fine di questo giro' : 'tra ' + (S.pitLap - s.lap - 1) + ' giri') : 'dai consumi veri'],
+    ['Soste ancora da fare', S.stops != null ? String(S.stops) : '–', 'secondo il ritmo di adesso'], ['Giri che restano', S.lapsToGo > 0 ? String(Math.round(S.lapsToGo)) : '–', 'circa, al ritmo di adesso'],
+    ['Da aggiungere fino alla fine', S.fuelToAdd > 0 ? nf(S.fuelToAdd, 1) + ' L' : '–', 'di carburante'], ['Tempo che resta', s.remaining > 0 ? hms(s.remaining) : '–', s.track]];
+  $('#sNow').innerHTML = tiles.map(r => '<article class="tl"><span class="lb">' + r[0] + '</span><b class="big">' + r[1] + '</b><span class="lb2">' + esc(r[2]) + '</span></article>').join('');
+}
+// ---------- squadra: i piloti con lo stesso codice ----------
+const SQ = {laps: {}, at: 0, busy: false};
+function sqLoad(){
+  if (SQ.busy || !TM.code || Date.now() - SQ.at < 30000) return;
+  SQ.busy = true; SQ.at = Date.now();
+  Promise.all(TM.drv.map(d => tmApi('api/laps', {code: TM.code, p: d.id}).then(r => { SQ.laps[d.id] = r || []; }).catch(() => {}))).then(() => { SQ.busy = false; if (view === 'squadra') drawSquad(); if (R && view === 'analisi') drawAnalisi(); if (R && view === 'traiettorie' && G3 && G3.cmp.on) setCmp(true); });
+}
+function drawSquad(){
+  sqLoad();
+  $('#qSub').textContent = TM.code ? 'I piloti collegati con il codice ' + TM.code + ' e i loro tempi.' : 'Scrivi il codice nella pagina Pilota e ingegnere per vedere i piloti.';
+  $('#qOn').textContent = TM.drv.filter(d => d.online).length + ' online su ' + TM.drv.length;
+  $('#qDrv').innerHTML = TM.drv.map(d => { const L = d.live, st = L && L.connected ? ['In pista · ' + (L.track || ''), 'on', 'In pista'] : d.online ? ['Programma acceso, in attesa del gioco', 'on', 'Online'] : ['Ultima volta: ' + tmAgo(d.lastSeen), '', 'Offline']; return '<a class="dr ' + st[1] + (d.id === RL.pid ? ' sel' : '') + '" href="#live-pilota" data-sq="' + d.id + '"><div class="av">' + esc(String(d.name).slice(0, 2).toUpperCase()) + '</div><div><b>' + esc(d.name) + '</b><small>' + esc(st[0]) + '</small></div><span class="st ' + st[1] + '">' + st[2] + '</span></a>'; }).join('') || '<p class="note">Nessun pilota ancora.</p>';
+  // classifica interna: migliore di ognuno sulla pista e nella classe scelte
+  const all = []; for (const d of TM.drv) for (const l of SQ.laps[d.id] || []) if (cleanLap(l)) all.push(Object.assign({drv: d.name}, l));
+  const tracks = [...new Set(all.map(l => l.track))], trk = R && tracks.includes(R.s.track) ? R.s.track : tracks[0] || '';
+  const cls = [...new Set(all.filter(l => l.track === trk).map(l => mapCls(l.cls)))];
+  if (!cls.includes(prefs.qc)) prefs.qc = cls[0] || 'HY';
+  $('#qCls').innerHTML = cls.map(k => '<button type="button" class="chip" data-q="' + k + '" aria-pressed="' + (prefs.qc === k) + '"><i style="background:' + CLS[k].col + '"></i>' + CLS[k].n + '</button>').join('');
+  const rows = [];
+  for (const d of TM.drv){
+    const ls = (SQ.laps[d.id] || []).filter(l => cleanLap(l) && l.track === trk && mapCls(l.cls) === prefs.qc); if (!ls.length) continue;
+    const b = ls.reduce((a, x) => x.time < a.time ? x : a), last = ls.slice(0, 10), mu = last.reduce((a, x) => a + x.time, 0) / last.length;
+    const sd = Math.sqrt(last.reduce((a, x) => a + (x.time - mu) * (x.time - mu), 0) / last.length), s3 = b.s1 > 0 && b.s2 > 0 ? b.time - b.s1 - b.s2 : 0;
+    rows.push({d: d.name, t: b.time, s: [b.s1 || 0, b.s2 || 0, s3], laps: ls.length, sd, car: b.car});
+  }
+  rows.sort((a, b) => a.t - b.t);
+  const bs = [0, 1, 2].map(k => Math.min(...rows.map(r => r.s[k] || 1e9)));
+  $('#qLbT').textContent = 'Classifica interna · ' + (trk || '–');
+  $('#qLb').innerHTML = '<thead><tr><th>Pos</th><th>Pilota</th><th class="r">Migliore</th><th class="r">Distacco</th><th class="r hm">S1</th><th class="r hm">S2</th><th class="r hm">S3</th><th class="r hm">Ottimale</th><th class="r">Giri</th><th class="r hm">Costanza</th></tr></thead><tbody>' +
+    (rows.map((r, k) => '<tr><td class="m">' + (k + 1) + '</td><td><b>' + esc(r.d) + '</b><small>' + esc(carModel(r.car)) + '</small></td><td class="m r">' + lt(r.t) + '</td><td class="m r">' + (k ? sg(r.t - rows[0].t) : '–') + '</td>' + r.s.map((v, q) => '<td class="m r hm' + (v > 0 && v <= bs[q] + 5e-4 ? ' pur' : '') + '">' + lt(v) + '</td>').join('') + '<td class="m r hm">' + (r.s.every(v => v > 0) ? lt(r.s[0] + r.s[1] + r.s[2]) : '–') + '</td><td class="m r">' + r.laps + '</td><td class="m r hm">± ' + nf(r.sd, 2) + ' s</td></tr>').join('') || '<tr><td colspan="10">Nessun giro registrato ancora.</td></tr>') + '</tbody>';
+  // sessioni: ogni pilota, ogni pista
+  const ses = [];
+  for (const d of TM.drv){ const by = {}; for (const l of SQ.laps[d.id] || []){ const k = l.session_id || l.track + '|' + l.car; const q = by[k] || (by[k] = {d: d.name, track: l.track, car: l.car, n: 0, best: 0, ts: 0}); q.n++; if (cleanLap(l) && (!q.best || l.time < q.best)) q.best = l.time; q.ts = Math.max(q.ts, l.ts); } ses.push(...Object.values(by)); }
+  ses.sort((a, b) => b.ts - a.ts);
+  $('#qSes').innerHTML = ses.slice(0, 30).map(q => '<li><span><b>' + esc(q.d) + '</b> · ' + esc(q.track) + '<br><span class="k">' + esc(carModel(q.car)) + ' · ' + giri(q.n) + ' · ' + tmAgo(q.ts) + '</span></span><span class="m">' + lt(q.best) + '</span></li>').join('') || '<li><span>Nessuna sessione registrata ancora.</span></li>';
 }
 
 // ---------- lingua della pagina ----------
@@ -2533,7 +2398,6 @@ try { trPage(); } catch (e) { D.documentElement.classList.remove('tr'); }
 try {
   initLive();
   bind();
-  setTrack(TMETA[prefs.trk] && TRK[prefs.trk] ? prefs.trk : 'spa');
   route();
   tmInit();
   requestAnimationFrame(loop);

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"math"
+	"strings"
 )
 
 type Source interface {
@@ -116,6 +117,9 @@ func buildFrame(t, info, vs raw, n int, me raw) *Frame {
 	f.Car = t.str(T_mVehicleName, 64)
 	f.Model = t.str(T_mVehicleModel, 30)
 	f.PosX = t.f64(T_mPos + X_x)
+	f.PosY = t.f64(T_mPos + X_y)
+	f.LatG = t.f64(T_mLocalAccel+X_x) / 9.81
+	f.LonG = -t.f64(T_mLocalAccel+X_z) / 9.81
 	f.PosZ = t.f64(T_mPos + X_z)
 	f.Stamp = t.f64(T_mElapsedTime)
 	for i := 0; i < 4; i++ {
@@ -182,8 +186,13 @@ func buildFrame(t, info, vs raw, n int, me raw) *Frame {
 	f.Standings = make([]Standing, 0, n)
 	for i := 0; i < n; i++ {
 		v := raw(vs[i*SizeVehScoring:])
+		lx, ly, lz := v.f64(V_mLocalVel+X_x), v.f64(V_mLocalVel+X_y), v.f64(V_mLocalVel+X_z)
+		car := v.str(V_mVehicleName, 64)
 		f.Standings = append(f.Standings, Standing{
-			Pos: v.u8(V_mPlace), Name: v.str(V_mDriverName, 32), Car: v.str(V_mVehicleName, 64),
+			ID: int(v.i32(V_mID)), Num: carNum(car), Dist: v.f64(V_mLapDist),
+			X: v.f64(V_mPos + X_x), Y: v.f64(V_mPos + X_y), Z: v.f64(V_mPos + X_z),
+			Spd: F(math.Sqrt(float64(lx*lx+ly*ly+lz*lz))) * 3.6,
+			Pos: v.u8(V_mPlace), Name: v.str(V_mDriverName, 32), Car: car,
 			Cls: v.str(V_mVehicleClass, 32), Laps: v.i16(V_mTotalLaps), Best: v.f64(V_mBestLapTime),
 			Last: v.f64(V_mLastLapTime), GapLeader: v.f64(V_mTimeBehindLeader), LapsLeader: v.i32(V_mLapsBehindLeader),
 			GapNext: v.f64(V_mTimeBehindNext), LapsNext: v.i32(V_mLapsBehindNext), Pit: v.bl(V_mInPits),
@@ -191,4 +200,17 @@ func buildFrame(t, info, vs raw, n int, me raw) *Frame {
 		})
 	}
 	return f
+}
+
+// carNum: il numero di gara dal nome dell'auto (es. "Ferrari AF Corse #51" -> "51")
+func carNum(name string) string {
+	i := strings.LastIndex(name, "#")
+	if i < 0 {
+		return ""
+	}
+	j := i + 1
+	for j < len(name) && name[j] >= '0' && name[j] <= '9' {
+		j++
+	}
+	return name[i+1 : j]
 }

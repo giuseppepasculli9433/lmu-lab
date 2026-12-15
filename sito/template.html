@@ -40,9 +40,10 @@ a{color:var(--cyn)}
 .nav a{padding:9px 13px;border-radius:999px;color:var(--ink2);text-decoration:none;font-weight:600;font-size:16px;white-space:nowrap}
 .nav a:hover{color:#fff}
 .nav a[aria-current=page]{color:#000;background:#fff}
-.race{margin-left:auto;display:flex;align-items:center;gap:10px;font:600 20px/1 "Barlow Condensed",sans-serif;white-space:nowrap;color:var(--ink2)}
+.race{margin-left:auto;min-width:0;display:flex;align-items:center;gap:10px;font:600 20px/1 "Barlow Condensed",sans-serif;white-space:nowrap;color:var(--ink2)}
 .race b{color:#fff;font-size:22px}
 .race .m{color:#fff;font-size:17px}
+#hTrk{min-width:0;max-width:24vw;overflow:hidden;text-overflow:ellipsis}
 .fdot{width:12px;height:12px;border-radius:50%;background:var(--grn);flex:none}
 .conn{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 15px;border-radius:999px;background:var(--t2);color:#fff;text-decoration:none;font-size:15px;font-weight:600;white-space:nowrap}
 .conn i{width:9px;height:9px;border-radius:50%;background:var(--org)}
@@ -51,6 +52,12 @@ a{color:var(--cyn)}
 html.tr body{visibility:hidden;animation:trs 0s 1.2s forwards}@keyframes trs{to{visibility:visible}}
 html[lang=en] #m3l summary::after{content:"Show"}html[lang=en] #m3l[open] summary::after{content:"Hide"}
 .conn[aria-current=page]{background:#fff;color:#000}
+.conn.real i{background:var(--grn)}
+#noData{margin:24px auto 0;max-width:640px;padding:30px 24px;border-radius:20px;background:var(--t1);text-align:center}
+#noData b{display:block;font:700 30px/1.15 "Barlow Condensed",sans-serif}
+#noData p{margin:12px 0 0;color:var(--ink2);font-size:17px;line-height:1.45}
+#noData a{color:#fff}
+body.nodata #v-live,body.nodata #v-auto,body.nodata #v-traiettorie,body.nodata #v-volante,body.nodata #v-analisi{display:none!important}
 .sub{position:sticky;top:calc(var(--hdr) + env(safe-area-inset-top,0px));z-index:40;background:#000;border-bottom:1px solid var(--t2)}
 .subin{max-width:1640px;margin:0 auto;min-height:var(--tbh0);display:flex;align-items:center;gap:10px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
 .tabsx{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;scroll-snap-type:x proximity}
@@ -168,11 +175,12 @@ html[lang=en] #m3l summary::after{content:"Show"}html[lang=en] #m3l[open] summar
 <a href="#live" data-v="live">Live</a><a href="#auto" data-v="auto">Auto</a><a href="#traiettorie" data-v="traiettorie">Mappa 3D</a><a href="#volante" data-v="volante">Volante</a><a href="#analisi" data-v="analisi">Analisi</a><a href="#strategia" data-v="strategia">Strategia</a><a href="#squadra" data-v="squadra">Squadra</a><a href="#circuiti" data-v="circuiti">Circuiti<span class="n2"> e auto</span></a>
 </nav>
 <div class="race" aria-label="Stato della gara"><i class="fdot" id="hFlag"></i><span id="hTrk">–</span><b id="hPos">–</b><span class="m" id="hLeft">–</span></div>
-<a class="conn" href="#collega" data-v="collega"><i></i><span>Dati simulati ·</span><b class="ct">Collega<em class="c2"> il PC</em></b></a>
+<a class="conn" href="#collega" data-v="collega"><i></i><span>Nessun dato ·</span><b class="ct">Collega<em class="c2"> il PC</em></b></a>
 <button type="button" class="lng" id="lngBtn" aria-label="English" lang="en">EN</button>
 </header>
 <div class="sub"><div class="subin"><div class="tabsx" id="tabsx" role="tablist" aria-label="Schede"></div><div class="subx" id="subx"><button type="button" class="tgl" id="wlBtn" aria-pressed="false" hidden>Schermo acceso</button><button type="button" class="btn" id="fsBtn" hidden>Schermo intero</button></div></div></div>
 <main class="wrap">
+<div id="noData" role="status" hidden></div>
 
 <section class="view" id="v-live" aria-label="Live">
 <style>
@@ -324,8 +332,7 @@ html[lang=en] #m3l summary::after{content:"Show"}html[lang=en] #m3l[open] summar
 <article class="tl t-map" aria-label="Mappa del circuito"><div class="row sb"><span class="lb" id="mapInfo"></span><div class="mleg" id="mLeg"></div></div><div class="mbox" id="mBox"><svg id="mSvg" role="img" aria-label="Mappa del circuito con la posizione delle auto"></svg></div></article>
 <div class="mcol">
 <article class="tl" aria-label="Bandiera"><span class="lb">Bandiera</span><b class="big flb" id="mFlag">Verde</b><span class="lb2" id="mFlagT"></span></article>
-<article class="tl grow" aria-label="Vicino a te in pista"><span class="lb">Vicino a te in pista</span><ol class="near" id="mNear"></ol></article>
-<article class="tl" aria-label="Simulazione"><label class="fl">Circuito della simulazione<select id="trkSel"></select></label><div class="row"><span class="lb2">Velocità</span><div class="dsp" role="group" aria-label="Velocità della simulazione"><button type="button" class="btn" data-x="1">1×</button><button type="button" class="btn" data-x="2">2×</button><button type="button" class="btn" data-x="5">5×</button></div></div></article>
+<article class="tl grow" aria-label="Vicino in pista"><span class="lb">Vicino in pista</span><ol class="near" id="mNear"></ol></article>
 </div>
 </div>
 </div>
@@ -348,7 +355,7 @@ html[lang=en] #m3l summary::after{content:"Show"}html[lang=en] #m3l[open] summar
 <div class="tab" data-t="giri">
 <div class="giri">
 <div class="k4" id="lpK"></div>
-<article class="tl" aria-label="Giri della tua auto"><div class="row sb"><span class="lb" id="lpTitle">Giri della tua auto</span><span class="lb2" id="lpSum"></span></div>
+<article class="tl" aria-label="Giri"><div class="row sb"><span class="lb" id="lpTitle">Giri</span><span class="lb2" id="lpSum"></span></div>
 <div class="tscroll"><table class="tb" id="lT"><thead><tr><th>Giro</th><th class="hm">Pilota</th><th class="r">Tempo</th><th class="r">Δ migliore</th><th class="r hm">S1</th><th class="r hm">S2</th><th class="r hm">S3</th><th class="r" id="lTE">Energia</th><th>Note</th></tr></thead><tbody></tbody></table></div></article>
 </div>
 </div>
@@ -420,7 +427,7 @@ html[lang=en] #m3l summary::after{content:"Show"}html[lang=en] #m3l[open] summar
 <div class="auleg"><span><i style="background:#64A8FF"></i>fredda</span><span><i style="background:#30D158"></i>nella finestra</span><span><i style="background:#FFD60A"></i>calda</span><span><i style="background:#FF453A"></i>troppo calda</span><span>Gradi: esterno, centro, interno</span></div></article>
 <div class="aucol">
 <article class="tl bigt" aria-label="Gomma rimasta"><span class="lb">Gomma rimasta, media</span><b id="tyAvg">–</b><span class="lb2" id="tyAge"></span></article>
-<article class="tl grow" aria-label="Freni"><span class="lb">Freni e sospensioni</span><div id="auBr"></div></article>
+<article class="tl grow" aria-label="Freni"><span class="lb">Freni e pressioni</span><div id="auBr"></div></article>
 </div>
 </div>
 </div>
@@ -519,12 +526,12 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class="cread" id="c3R"></div>
 </article>
 <details class="tl" id="m3l"><summary class="lb">Livelli della mappa</summary>
-<label class="sw"><input type="checkbox" id="lyLine"><span>Traiettoria dell'auto seguita</span></label>
+<label class="sw"><input type="checkbox" id="lyLine"><span>Traiettoria dell'ultimo giro</span></label>
 <div class="seg" id="lyCol" role="group" aria-label="Colore della traiettoria"><button type="button" data-c="vel">Velocità</button><button type="button" data-c="ped">Gas e freno</button></div>
 <div id="lyLeg"></div>
 <label class="sw"><input type="checkbox" id="lyNames"><span>Nomi sulle auto</span></label>
 </details>
-<p class="note" style="margin:0">Auto generiche per classe con i nomi veri. Tracciati da dati aperti; con il PC collegato mappe e traiettorie arrivano da LMU, con salite e discese.</p>
+<p class="note" style="margin:0">Auto generiche per classe con i nomi veri. La pista la disegna il programma dalle auto in gioco; la linea colorata è l'ultimo giro del pilota.</p>
 </aside>
 </div>
 </section>
@@ -584,13 +591,12 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class="l3" id="l4" hidden>Carico il volante 3D…</div>
 </div>
 <aside class="vside">
-<div class="chips" id="vSel" role="group" aria-label="Scegli l'auto"></div>
 <article class="tl vdt" aria-label="Display del volante"><div class="vdw" id="vDisp"></div></article>
 <article class="tl vst2" aria-label="Classifica"><div class="row sb"><span class="lb">Classifica</span><div class="seg" id="vScl" role="group" aria-label="Quale classifica"><button type="button" data-s="cls">Classe</button><button type="button" data-s="all">Assoluta</button></div></div><ul class="vstand" id="vStand"></ul></article>
 <details class="tl vleg"><summary class="lb">Cosa c'è sul volante</summary>
 <div><b>Luci in alto</b><span>verdi, rosse e blu: quando cambiare marcia; tutte blu che lampeggiano: cambia subito.</span></div>
 <div><b>Display</b><span>controllo trazione, taglio, ABS, mappa motore, ripartizione e migrazione dei freni; gomme con temperatura e pressione; energia o benzina e giri che restano; marcia e velocità; delta, ultimo e miglior giro; giro, posizione e avvisi.</span></div>
-<div><b>Pedali</b><span>freno a sinistra, gas a destra, sterzo in basso: come li usa il pilota adesso. Il riquadro in alto avvisa dei micro errori.</span></div>
+<div><b>Pedali</b><span>freno a sinistra, gas a destra, sterzo in basso: come li usa il pilota adesso. Il riquadro in alto si accende quando lavorano il controllo trazione o l'ABS.</span></div>
 <div><b>Trascina</b><span>per girare intorno al volante; doppio clic per rimetterlo di fronte.</span></div>
 </details>
 <p class="vcred">Volante 3D: «Race Steering wheel - Lamborghini Essenza SCV12» di <a href="https://sketchfab.com/Lambo_SC04">SDC PERFORMANCE™</a> su <a href="https://sketchfab.com/3d-models/race-steering-wheel-lamborghini-essenza-scv12-7fd7543c58994fd09344d761978eecfa">Sketchfab</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Modificato per LMU Lab: alleggerito, logo e schermo originali tolti, display e luci con i dati dal vivo.</p>
@@ -673,7 +679,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 @media (max-width:899px){.aer{grid-template-columns:minmax(0,1fr);height:auto}#eMapB{flex:none;height:min(58svh,420px)}.ek{grid-template-columns:repeat(2,minmax(0,1fr))}.aec>.tl.el2{flex:none}.elist{max-height:none}}
 </style>
 <div class="aer">
-<article class="tl" aria-label="Mappa dei micro errori"><div class="row sb"><span class="lb">Tutti i punti dove si esagera</span><div class="seg" id="eScope" role="group" aria-label="Quali giri"><button type="button" data-s="a">Giro A</button><button type="button" data-s="10">Ultimi 10</button><button type="button" data-s="all">Tutta la gara</button></div></div><div class="amap" id="eMapB"><svg id="eMap" role="img" aria-label="Mappa dei micro errori"></svg></div><div class="aleg" id="eLeg"></div></article>
+<article class="tl" aria-label="Mappa dei micro errori"><div class="row sb"><span class="lb">Dove si perde tempo rispetto al giro migliore</span><div class="seg" id="eScope" role="group" aria-label="Quali giri"><button type="button" data-s="a">Giro A</button><button type="button" data-s="10">Ultimi 10</button><button type="button" data-s="all">Tutti i giri</button></div></div><div class="amap" id="eMapB"><svg id="eMap" role="img" aria-label="Mappa dei micro errori"></svg></div><div class="aleg" id="eLeg"></div></article>
 <div class="aec">
 <div class="ek" id="eKpi"></div>
 <article class="tl el2" aria-label="Curva per curva"><span class="lb">Curva per curva, dove si perde di più</span><div class="elist" id="eList"></div></article>
@@ -751,6 +757,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .dr{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border-radius:16px;background:var(--t1)}
 .av{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font:700 22px/1 "Barlow Condensed",sans-serif;background:var(--t3)}
 .dr.on .av{box-shadow:0 0 0 3px var(--grn)}
+a.dr{color:inherit;text-decoration:none}a.dr.sel{box-shadow:inset 0 0 0 2px #fff}
 .dr b{font-size:19px}
 .dr small{display:block;color:var(--ink3);font-size:15px;line-height:1.3}
 .st{font-size:14px;font-weight:700;padding:5px 11px;border-radius:999px;white-space:nowrap;background:var(--t3);color:var(--ink2)}
@@ -758,15 +765,10 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .ses{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
 .ses li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 16px;border-radius:16px;background:var(--t1);font-size:17px;align-items:center}
 .ses li .m{font-size:20px}
-.setc{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
-.setc div{padding:16px;border-radius:16px;background:var(--t1)}
-.setc b{font:700 24px/1.1 "Barlow Condensed",sans-serif}
-.setc p{margin:6px 0 0;font-size:17px;color:var(--ink2)}
 </style>
-<div class="tab" data-t="piloti"><div class="row sb" style="margin-bottom:10px"><span class="lb" id="qSub"></span><span class="lb2" id="qOn"></span></div><div class="qg" id="qDrv"></div><p class="note">Nomi, sessioni e setup di esempio. Con il server della squadra qui compaiono i piloti veri, i loro giri e i setup caricati.</p></div>
+<div class="tab" data-t="piloti"><div class="row sb" style="margin-bottom:10px"><span class="lb" id="qSub"></span><span class="lb2" id="qOn"></span></div><div class="qg" id="qDrv"></div><p class="note">I piloti con il tuo codice, i loro giri migliori e le sessioni registrate dal programma.</p></div>
 <div class="tab" data-t="classifica"><article class="tl full" aria-label="Classifica interna"><div class="row sb"><span class="lb" id="qLbT">Classifica interna</span><div class="chips" id="qCls"></div></div><div class="tscroll"><table class="tb" id="qLb"></table></div></article></div>
 <div class="tab" data-t="sessioni"><ol class="ses" id="qSes"></ol></div>
-<div class="tab" data-t="setup"><div class="setc" id="qSet"></div></div>
 </section>
 
 <section class="view" id="v-circuiti" aria-label="Circuiti e auto">
@@ -799,7 +801,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .sil{width:90px;height:30px}
 </style>
 <div class="cflt" id="cFlt"><label class="fl">Cerca<input type="search" id="cQ" placeholder="Pista o auto" autocomplete="off"></label><div class="chips" id="cF"></div><span class="csum" id="cSum"></span></div>
-<div class="tab" data-t="piste"><div class="tcs" id="cT"></div><p class="lb2" id="cTn" hidden>Nessun circuito con questi filtri.</p><p class="note">Elenco al 7 dicembre 2026. Mappe da dati aperti <a href="https://github.com/bacinger/f1-circuits">f1-circuits</a> (licenza MIT), usate anche per la gara simulata; dove mancano, la mappa 3D si crea dal primo giro registrato in gioco.</p></div>
+<div class="tab" data-t="piste"><div class="tcs" id="cT"></div><p class="lb2" id="cTn" hidden>Nessun circuito con questi filtri.</p><p class="note">Elenco al 7 dicembre 2026. Mappe da dati aperti <a href="https://github.com/bacinger/f1-circuits">f1-circuits</a> (licenza MIT). Nella Mappa 3D la pista la disegna il programma dalle auto in gioco.</p></div>
 <div class="tab" data-t="auto"><div id="cC"></div><p class="lb2" id="cCn" hidden>Nessuna auto con questi filtri: i pacchetti USA contengono solo circuiti.</p></div>
 <div class="tab" data-t="classi"><div class="tvs" id="cCls"></div><p class="note">Una sagoma vista dall'alto per ogni categoria, disegnata per LMU Lab, con le stesse 8 zone di danno usate dal gioco.</p></div>
 </section>
@@ -925,7 +927,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 @media (max-width:520px){.flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.flow div:nth-child(2)::after{display:none}.chan{columns:1}}
 </style>
 <div class="cog">
-<article class="tl" aria-label="Come si collega"><h2 style="font-size:34px">Dai dati simulati ai dati veri</h2>
+<article class="tl" aria-label="Come si collega"><h2 style="font-size:34px">Come arrivano i dati dal gioco</h2>
 <div class="flow" aria-label="Percorso dei dati"><div>LMU<small>sul PC</small></div><div>LMU Ingegnere<small>programma</small></div><div>Server<small>LMU Lab</small></div><div>Telefono e PC<small>questo sito</small></div></div>
 <ol class="steps">
 <li><div><b>L'ingegnere crea il codice</b><p>In «Sono l'ingegnere» preme «Crea il mio codice», per esempio K7M-42X, e lo manda ai piloti, anche su WhatsApp. Lo stesso codice va bene per tutti.</p></div></li>
@@ -937,7 +939,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 </article>
 <div style="display:flex;flex-direction:column;gap:10px">
 <article class="tl tmbox" id="tmBox" hidden aria-label="Pilota o ingegnere"></article>
-<article class="tl" aria-label="Stato"><span class="lb">Stato</span><div class="stat"><div><span>Programma per il PC</span><b class="grn">Pronto</b></div><div><span>Server</span><b class="yel" id="srvSt">Da attivare</b></div><div><span>Dati in questa pagina</span><b>Simulati</b></div></div></article>
+<article class="tl" aria-label="Stato"><span class="lb">Stato</span><div class="stat"><div><span>Programma per il PC</span><b class="grn">Pronto</b></div><div><span>Server</span><b class="yel" id="srvSt">Da attivare</b></div><div><span>Dati in questa pagina</span><b id="srvData">Nessuno</b></div></div></article>
 <article class="tl" aria-label="Cosa arriva dal gioco"><span class="lb">Cosa arriva dal gioco</span>
 <ul class="chan"><li>Posizione 3D di tutte le auto</li><li>Velocità, marcia, giri motore</li><li>Gas, freno e sterzo</li><li>Gomme: temperature, pressioni, usura</li><li>Freni: temperature e usura</li><li>Danni: 8 zone, ala, sospensioni, aerodinamica</li><li>Carburante ed energia virtuale</li><li>Motore, ibrido ed elettronica</li><li>Tempi, settori, classifica e soste</li><li>Bandiere e meteo</li></ul>
 <p class="note" style="margin:4px 0 0">Il programma legge solo i dati del gioco: niente password e niente file personali.</p></article>

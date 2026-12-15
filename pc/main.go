@@ -23,7 +23,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const version = "2.2"
+const version = "2.3"
 
 var (
 	eng       *Engineer

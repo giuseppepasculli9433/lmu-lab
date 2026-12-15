@@ -148,6 +148,7 @@ func (e *Engineer) Update(f *Frame) {
 		e.say("start", fmt.Sprintf("Ingegnere collegato. %s a %s.", f.Car, f.Track), "ok", 5)
 	}
 	e.frame = f
+	teamFrame(f)
 	e.lapTracking(f)
 	e.trace(f)
 	e.checkAlerts(f)
@@ -250,7 +251,7 @@ func (e *Engineer) closeLap(c *curLap, f *Frame, lapTime F) {
 		}
 	}
 	e.laps = append(e.laps, l)
-	teamLapDone(l, f, e.started)
+	teamLapDone(l, f, e.started, e.traceLast)
 	if isBest && len(e.traceLast) > 0 {
 		e.traceBest = e.traceLast
 	}
@@ -343,7 +344,7 @@ func (e *Engineer) trace(f *Frame) {
 		if len(tc) > 0 && d < tc[len(tc)-1][0]-100 {
 			tc = nil
 		}
-		tc = append(tc, []F{d, f.Speed, f.Thr, f.Brk, F(f.Gear), f.Steer, f.PosX, f.PosZ})
+		tc = append(tc, []F{d, f.Speed, f.Thr, f.Brk, F(f.Gear), f.Steer, f.PosX, f.PosZ, f.TimeIntoLap})
 		e.traceCur = tc
 		if len(e.trackMap) < 4000 && f.TrackLen > 0 {
 			m := e.trackMap

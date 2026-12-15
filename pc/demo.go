@@ -38,6 +38,12 @@ func NewDemo(speedup float64) *DemoSource {
 
 func (d *DemoSource) Name() string { return "demo" }
 
+// demoPos: la pista finta della demo (stessa forma per tutte le auto)
+func (d *DemoSource) demoPos(dist float64) (x, y, z float64) {
+	ang := dist / d.L * 2 * math.Pi
+	return math.Cos(ang)*2100 + math.Cos(ang*3)*400, 25 * math.Sin(ang*2), math.Sin(ang)*1300 + math.Sin(ang*2)*500
+}
+
 func (d *DemoSource) target(x float64) float64 {
 	x = math.Mod(x+d.L, d.L)
 	corners := [][2]float64{{800, 120}, {2100, 280}, {3300, 95}, {5100, 100}, {6700, 90}, {8200, 85},
@@ -116,16 +122,16 @@ func (d *DemoSource) Read() (*Frame, error) {
 		}
 	}
 	type row struct {
-		name, cls        string
-		prog, best, last float64
-		me, pit          bool
-		stops, laps      int
+		name, cls, num        string
+		prog, best, last, spd float64
+		me, pit               bool
+		stops, laps, id       int
 	}
-	rows := []row{{name: "TU", cls: "Hypercar", prog: float64(d.lap)*d.L + d.dist, me: true, pit: d.inPit > 0,
-		stops: d.stops, best: d.best, last: d.last, laps: d.lap}}
-	for _, o := range d.opp {
-		rows = append(rows, row{name: o.name, cls: o.cls, prog: float64(o.lap)*d.L + o.d, best: ref * o.pace * 0.99,
-			last: ref * o.pace, laps: o.lap})
+	rows := []row{{name: demoMe(), cls: "Hypercar", num: "50", prog: float64(d.lap)*d.L + d.dist, me: true, pit: d.inPit > 0,
+		stops: d.stops, best: d.best, last: d.last, laps: d.lap, spd: d.speed}}
+	for i, o := range d.opp {
+		rows = append(rows, row{name: o.name, cls: o.cls, num: []string{"7", "8", "51", "6", "22", "28", "92", "54"}[i%8], prog: float64(o.lap)*d.L + o.d, best: ref * o.pace * 0.99,
+			last: ref * o.pace, laps: o.lap, id: i + 1, spd: d.target(o.d) / o.pace})
 	}
 	sort.Slice(rows, func(a, b int) bool { return rows[a].prog > rows[b].prog })
 	sec := d.L / 225.0
@@ -137,7 +143,10 @@ func (d *DemoSource) Read() (*Frame, error) {
 		if i > 0 {
 			nxt = rows[i-1].prog - r.prog
 		}
-		st[i] = Standing{Pos: i + 1, Name: r.name, Cls: r.cls, Laps: r.laps, Best: F(r.best), Last: F(r.last),
+		ld := math.Mod(r.prog, d.L)
+		px, py, pz := d.demoPos(ld)
+		st[i] = Standing{ID: r.id, Num: r.num, Dist: F(ld), X: F(px), Y: F(py), Z: F(pz), Spd: F(r.spd),
+			Pos: i + 1, Name: r.name, Cls: r.cls, Laps: r.laps, Best: F(r.best), Last: F(r.last),
 			GapLeader: F(gap / sec), LapsLeader: int(gap / d.L), GapNext: F(nxt / sec), LapsNext: int(nxt / d.L),
 			Pit: r.pit, Stops: r.stops, Me: r.me}
 		if r.me {
@@ -196,7 +205,8 @@ func (d *DemoSource) Read() (*Frame, error) {
 		Bias: 54.5, TC: 4, TCMax: 11, TCCut: 3, TCSlip: 5, Map: 2, MapMax: 5, Migration: 3, ArbF: 4, ArbR: 3,
 		TCOn: thr > 0.9 && d.speed < 150, Limiter: d.inPit > 0, GapAhead: F(gapA), GapBehind: F(gapB),
 		CompF: comp, CompR: comp, Car: "Demo Hypercar #50", Model: "Demo Hypercar",
-		PosX: F(math.Cos(ang)*2100 + math.Cos(ang*3)*400), PosZ: F(math.Sin(ang)*1300 + math.Sin(ang*2)*500),
+		PosX: F(math.Cos(ang)*2100 + math.Cos(ang*3)*400), PosZ: F(math.Sin(ang)*1300 + math.Sin(ang*2)*500), PosY: F(25 * math.Sin(ang*2)),
+		LatG: F(math.Sin(ang*9) * steer * 4), LonG: F(thr*0.6 - brk*2.2),
 		Wheels: f.Wheels, Track: "Circuit de la Sarthe (demo)", TrackLen: F(d.L), Session: 10,
 		Remaining: F(6*3600 - d.et), Phase: 5, ET: F(d.et), Ambient: 24, TrackTemp: F(34 - d.rain*10),
 		Rain: F(d.rain), Wet: F(d.rain * 0.8), Cloud: F(d.rain), LapDist: F(d.dist), Lap: d.lap, Place: place,
@@ -205,4 +215,12 @@ func (d *DemoSource) Read() (*Frame, error) {
 		TimeIntoLap: F(d.et - d.lapStart), EstLap: 225, Standings: st, Stamp: F(d.et),
 	}
 	return f, nil
+}
+
+// in demo il pilota ha il nome dell'utente del PC (come quando si collega), se no "TU"
+func demoMe() string {
+	if u := pcUser(); u != "" {
+		return u
+	}
+	return "TU"
 }

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -42,6 +43,147 @@ type TeamCfg struct {
 	Name   string `json:"n"`
 }
 
+// ---- campioni a 10 Hz e disegno della pista (riempiti dal campionatore a 50 Hz) ----
+
+var (
+	smu      sync.Mutex
+	samples  [][]F // [tempo, distanza, km/h, gas, freno, sterzo, marcia, giri, delta, g laterale, g longitudinale]
+	lastSamp = -1.0
+	tb       trackBuilder
+)
+
+// trackBuilder: la forma della pista dalle posizioni di tutte le auto, un punto ogni 10 m del giro
+type trackBuilder struct {
+	name        string
+	L           float64
+	x, y, z     []float64
+	cnt         []uint8
+	filled, ver int
+	done        bool
+}
+
+const tbStep = 10.0
+
+func r1(v F) float64  { return math.Round(float64(v)*10) / 10 }
+func r2(v F) float64  { return math.Round(float64(v)*100) / 100 }
+func r3(v F) float64  { return math.Round(float64(v)*1000) / 1000 }
+func finite(v F) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }
+
+// teamFrame: chiamata a ogni lettura del gioco (50 volte al secondo), non deve bloccare
+func teamFrame(f *Frame) {
+	smu.Lock()
+	defer smu.Unlock()
+	t := float64(f.Stamp)
+	if t < lastSamp || t-lastSamp >= 0.1 {
+		lastSamp = t
+		if len(samples) < 200 {
+			// F: un valore che manca (NaN) diventa null nel JSON invece di bloccare tutto il messaggio
+			samples = append(samples, []F{F(r2(f.Stamp)), F(r1(f.LapDist)), F(r1(f.Speed)), F(r2(f.Thr)), F(r2(f.Brk)), F(r3(f.Steer)),
+				F(f.Gear), F(math.Round(float64(f.Rpm))), F(r2(f.DeltaBest)), F(r2(f.LatG)), F(r2(f.LonG))})
+		}
+	}
+	L := float64(f.TrackLen)
+	if !finite(f.TrackLen) || L < 500 || L > 40000 {
+		return
+	}
+	if tb.name != f.Track || math.Abs(tb.L-L) > 1 {
+		n := int(math.Ceil(L / tbStep))
+		tb = trackBuilder{name: f.Track, L: L, x: make([]float64, n), y: make([]float64, n), z: make([]float64, n), cnt: make([]uint8, n), ver: tb.ver}
+	}
+	if tb.done {
+		return
+	}
+	n := len(tb.cnt)
+	for _, c := range f.Standings {
+		if c.Pit || !finite(c.Dist) || c.Dist < 0 || float64(c.Dist) >= L || (c.X == 0 && c.Z == 0) {
+			continue
+		}
+		i := int(float64(c.Dist)/tbStep) % n
+		k := float64(tb.cnt[i])
+		if k >= 6 {
+			continue
+		}
+		if k == 0 {
+			tb.filled++
+		}
+		tb.x[i] = (tb.x[i]*k + float64(c.X)) / (k + 1)
+		tb.y[i] = (tb.y[i]*k + float64(c.Y)) / (k + 1)
+		tb.z[i] = (tb.z[i]*k + float64(c.Z)) / (k + 1)
+		tb.cnt[i]++
+	}
+	if tb.filled*100 >= n*98 {
+		// i pochi buchi rimasti: a metà tra i vicini
+		for i := 0; i < n; i++ {
+			if tb.cnt[i] > 0 {
+				continue
+			}
+			a, b := i, i
+			for tb.cnt[(a-1+n)%n] == 0 && a-i > -n {
+				a--
+			}
+			for tb.cnt[(b+1)%n] == 0 && b-i < n {
+				b++
+			}
+			pa, pb := (a-1+n)%n, (b+1)%n
+			w := float64(i-a+1) / float64(b-a+2)
+			tb.x[i] = tb.x[pa] + (tb.x[pb]-tb.x[pa])*w
+			tb.y[i] = tb.y[pa] + (tb.y[pb]-tb.y[pa])*w
+			tb.z[i] = tb.z[pa] + (tb.z[pb]-tb.z[pa])*w
+		}
+		tb.done = true
+		tb.ver++
+	}
+}
+
+// pista pronta da mandare (nil se non è ancora completa)
+func trackMsg() (map[string]any, int) {
+	smu.Lock()
+	defer smu.Unlock()
+	if !tb.done {
+		return nil, 0
+	}
+	p := make([]int, 0, len(tb.x)*3)
+	for i := range tb.x {
+		p = append(p, int(math.Round(tb.x[i]*10)), int(math.Round(tb.y[i]*10)), int(math.Round(tb.z[i]*10)))
+	}
+	return map[string]any{"t": "track", "name": tb.name, "len": math.Round(tb.L*10) / 10, "step": tbStep, "p": p}, tb.ver
+}
+
+func takeSamples() [][]F {
+	smu.Lock()
+	defer smu.Unlock()
+	q := samples
+	samples = nil
+	return q
+}
+
+// traccia del giro in forma compatta per il server (distanza, velocità, gas, freno, marcia, sterzo, x, z, tempo)
+func traceJSON(tr [][]F) string {
+	if len(tr) < 20 {
+		return ""
+	}
+	cols := map[string][]F{"d": {}, "v": {}, "t": {}, "b": {}, "g": {}, "s": {}, "x": {}, "z": {}, "tm": {}}
+	for _, r := range tr {
+		if len(r) < 9 {
+			return ""
+		}
+		cols["d"] = append(cols["d"], F(math.Round(float64(r[0]))))
+		cols["v"] = append(cols["v"], F(r1(r[1])))
+		cols["t"] = append(cols["t"], F(r2(r[2])))
+		cols["b"] = append(cols["b"], F(r2(r[3])))
+		cols["g"] = append(cols["g"], F(float64(r[4])))
+		cols["s"] = append(cols["s"], F(r3(r[5])))
+		cols["x"] = append(cols["x"], F(r1(r[6])))
+		cols["z"] = append(cols["z"], F(r1(r[7])))
+		cols["tm"] = append(cols["tm"], F(r3(r[8])))
+	}
+	b, err := json.Marshal(cols)
+	if err != nil || len(b) > 380000 {
+		return ""
+	}
+	return string(b)
+}
+
 type teamLap struct {
 	T       string         `json:"t"`
 	UID     string         `json:"uid"`
@@ -52,6 +194,7 @@ type teamLap struct {
 	Started int64          `json:"started"`
 	SType   int            `json:"stype"`
 	Lap     map[string]any `json:"lap"`
+	Trace   string         `json:"trace,omitempty"`
 }
 
 var (
@@ -245,7 +388,7 @@ func startTeam(cfg *TeamCfg) {
 }
 
 // teamLapDone viene chiamata dall'ingegnere a fine giro (non deve bloccare)
-func teamLapDone(l Lap, f *Frame, started time.Time) {
+func teamLapDone(l Lap, f *Frame, started time.Time, tr [][]F) {
 	m := map[string]any{"lap": l.Lap, "time": l.Time, "fuel": l.Fuel, "ve": l.VE, "wear": l.Wear, "tyreAvg": l.TyreAvg, "pressAvg": l.PressAvg,
 		"maxSpeed": l.MaxSpeed, "invalid": l.Invalid, "pit": l.Pit, "fuelLeft": l.FuelLeft, "veLeft": l.VELeft, "place": l.Place,
 		"trackTemp": l.TrackTemp, "rain": l.Rain}
@@ -257,7 +400,7 @@ func teamLapDone(l Lap, f *Frame, started time.Time) {
 	}
 	sid := fmt.Sprintf("%d-%s", started.Unix(), safeName(f.Track))
 	tl := teamLap{T: "lap", UID: fmt.Sprintf("%s-%d", sid, l.Lap), SID: sid, Track: f.Track, Car: f.Car, Cls: f.Cls,
-		Started: started.UnixMilli(), SType: f.Session, Lap: m}
+		Started: started.UnixMilli(), SType: f.Session, Lap: m, Trace: traceJSON(tr)}
 	select {
 	case lapQueue <- tl:
 	default:
@@ -370,6 +513,7 @@ func teamSession(c *wsConn, cfg *TeamCfg, stop chan struct{}, outbox *[]teamLap)
 	defer tick.Stop()
 	defer ping.Stop()
 	n := 0
+	sentTrack := 0 // la pista si manda una volta per collegamento (quando è pronta)
 	send := func(v any) bool {
 		b, err := json.Marshal(v)
 		if err != nil {
@@ -443,8 +587,29 @@ func teamSession(c *wsConn, cfg *TeamCfg, stop chan struct{}, outbox *[]teamLap)
 				idle = !c
 			}
 			live := map[string]any{"t": "live", "s": lv}
-			if !idle && n%5 == 1 {
-				live["stand"] = eng.StandingsOut()
+			if q := takeSamples(); len(q) > 0 && !idle {
+				live["q"] = q
+			}
+			if !idle {
+				st := eng.StandingsOut()
+				if n%5 == 1 {
+					live["stand"] = st
+				}
+				c := make([][]F, 0, len(st))
+				for _, r := range st {
+					pit := F(0)
+					if r.Pit {
+						pit = 1
+					}
+					c = append(c, []F{F(r.ID), F(math.Round(float64(r.Dist))), F(math.Round(float64(r.Spd))), pit, F(r1(r.X)), F(r1(r.Z))})
+				}
+				live["c"] = c
+				if m, ver := trackMsg(); m != nil && ver != sentTrack {
+					sentTrack = ver
+					if !send(m) {
+						return 0, true
+					}
+				}
 			}
 			if !send(live) {
 				return 0, true

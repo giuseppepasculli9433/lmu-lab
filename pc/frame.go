@@ -37,6 +37,8 @@ type Wheel struct {
 }
 
 type Standing struct {
+	ID         int    `json:"id"`
+	Num        string `json:"num"`
 	Pos        int    `json:"pos"`
 	Name       string `json:"name"`
 	Car        string `json:"car"`
@@ -51,6 +53,11 @@ type Standing struct {
 	Pit        bool   `json:"pit"`
 	Stops      int    `json:"stops"`
 	Me         bool   `json:"me"`
+	Dist       F      `json:"dist"` // metri dal traguardo, nel giro
+	X          F      `json:"x"`    // posizione nel mondo del gioco (metri)
+	Y          F      `json:"y"`
+	Z          F      `json:"z"`
+	Spd        F      `json:"spd"` // km/h
 }
 
 type Frame struct {
@@ -95,6 +102,9 @@ type Frame struct {
 	Car         string     `json:"car"`
 	Model       string     `json:"model"`
 	PosX        F          `json:"posX"`
+	PosY        F          `json:"posY"`
+	LatG        F          `json:"latG"`
+	LonG        F          `json:"lonG"`
 	PosZ        F          `json:"posZ"`
 	Wheels      [4]Wheel   `json:"-"`
 	Track       string     `json:"track"`

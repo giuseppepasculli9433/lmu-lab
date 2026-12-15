@@ -8,7 +8,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 
-const VERSION = "4.0";
+const VERSION = "4.2";
 const DAY_BUDGET = 100000; // richieste gratuite al giorno (Durable Objects, piano Free)
 const MAX_GARAGES = 1000; // codici attivi al massimo
 const TRACE_KEEP = 150; // giri con traccia conservati per pilota (oltre ai migliori)
@@ -115,6 +115,7 @@ export class Hub extends DurableObject {
       CREATE INDEX IF NOT EXISTS laps_pilot ON laps(pilot_id, id);
       CREATE TABLE IF NOT EXISTS traces (lap_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, n INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS tracks (name TEXT PRIMARY KEY, len REAL NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL);
     `);
     this.setMeta("schema", 4);
     if (!this.meta("secret")) this.setMeta("secret", randomHex(32));
@@ -233,7 +234,7 @@ export class Hub extends DurableObject {
       if (p === "/api/garage" && m === "POST") return await this.createGarage(req);
 
       // tutto il resto chiede il codice (percorsi sconosciuti o senza codice non contano come tentativi)
-      if (!/^\/api\/(garage\/open|garage\/code|pilots|pilots\/\d+|pilot\/join|laps)$/.test(p)) return fail(404, "Percorso sconosciuto.");
+      if (!/^\/api\/(garage\/open|garage\/code|pilots|pilots\/\d+|pilot\/join|laps|trace|track)$/.test(p)) return fail(404, "Percorso sconosciuto.");
       const code = b.code || url.searchParams.get("c");
       if (!normCode(code)) return fail(401, BAD_CODE);
       const { g, err } = await this.garage(req, code);
@@ -259,11 +260,24 @@ export class Hub extends DurableObject {
         return this.removePilot(+mt[1], g.id);
       }
       if (p === "/api/pilot/join" && m === "POST") return await this.joinPilot(b, g, url);
-      if (p === "/api/laps" && m === "GET") {
-        const pid = +url.searchParams.get("p");
+      if (p === "/api/laps") {
+        const pid = +(b.p || url.searchParams.get("p"));
         if (!this.sql.exec("SELECT 1 FROM pilots WHERE id=? AND garage_id=?", pid, g.id).toArray()[0]) return fail(404, "Pilota non trovato.");
-        const rows = this.sql.exec("SELECT * FROM laps WHERE pilot_id=? ORDER BY id DESC LIMIT 300", pid).toArray();
+        const rows = this.sql.exec(
+          "SELECT l.*, (SELECT 1 FROM traces t WHERE t.lap_id=l.id) AS has_trace FROM laps l WHERE pilot_id=? ORDER BY id DESC LIMIT 300", pid).toArray();
         return json(rows.map(lapOut));
+      }
+      if (p === "/api/trace") {
+        const lap = this.sql.exec("SELECT l.* FROM laps l JOIN pilots p ON p.id=l.pilot_id WHERE l.id=? AND p.garage_id=?", +b.id, g.id).toArray()[0];
+        if (!lap) return fail(404, "Giro non trovato.");
+        const t = this.sql.exec("SELECT data FROM traces WHERE lap_id=?", lap.id).toArray()[0];
+        if (!t) return fail(404, "Traccia non disponibile per questo giro.");
+        return json({ lap: lapOut(lap), data: t.data });
+      }
+      if (p === "/api/track") {
+        const t = this.sql.exec("SELECT name, len, data FROM tracks WHERE name=?", String(b.name || "")).toArray()[0];
+        if (!t) return fail(404, "Pista non ancora disegnata.");
+        return json({ name: t.name, len: t.len, ...JSON.parse(t.data) });
       }
       return fail(404, "Percorso sconosciuto.");
     } catch (e) {
@@ -366,7 +380,8 @@ export class Hub extends DurableObject {
     } else {
       const l = this.live.get(pid);
       const online = this.ctx.getWebSockets("a:" + pid).length > 0;
-      pair[1].send(JSON.stringify({ t: "hello", d: pid, online, s: l && Date.now() - l.ts < 20000 ? l.s : null, stand: l ? l.stand : null, ms: this.interval }));
+      const fresh = l && Date.now() - l.ts < 20000;
+      pair[1].send(JSON.stringify({ t: "hello", d: pid, online, s: fresh ? l.s : null, stand: l ? l.stand : null, c: fresh ? l.c : null, ms: this.interval }));
     }
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
@@ -392,15 +407,30 @@ export class Hub extends DurableObject {
     const pid = att.pid, gid = att.gid;
     if (m.t === "live") {
       const cur = this.live.get(pid) || {};
-      const entry = { s: m.s || null, q: m.q || null, stand: m.stand || cur.stand || null, ts: Date.now(), n: (cur.n || 0) + 1 };
+      const entry = { s: m.s || null, q: m.q || null, stand: m.stand || cur.stand || null, c: Array.isArray(m.c) ? m.c : cur.c || null, ts: Date.now(), n: (cur.n || 0) + 1 };
       this.live.set(pid, entry);
-      const out = { t: "live", d: pid, s: entry.s, q: entry.q, ts: entry.ts, ms: this.interval };
+      const out = { t: "live", d: pid, s: entry.s, q: entry.q, c: Array.isArray(m.c) ? m.c : null, ts: entry.ts, ms: this.interval };
       if (m.stand) {
         out.stand = m.stand;
         this.nameFromGame(pid, gid, m.stand);
       }
       this.broadcast(pid, gid, out, false);
       if (entry.n % 5 === 1) this.broadcastGarage(gid, { t: "sum", d: pid, live: this.summary(pid) });
+      return;
+    }
+    if (m.t === "track") {
+      // la forma della pista disegnata dal programma con le posizioni delle auto: serve a tutti
+      const name = String(m.name || "").slice(0, 80), len = num(m.len), step = Math.min(50, Math.max(1, num(m.step) || 10));
+      const n = Array.isArray(m.p) ? m.p.length / 3 : 0;
+      // un punto ogni "step" metri lungo tutto il giro: niente disegni troppo grandi o che non tornano con la lunghezza
+      if (name && len > 300 && len < 40000 && n >= 30 && n === Math.floor(n) && m.p.length <= 30000 && n * step >= len * 0.8 && n * step <= len * 1.2 + step) {
+        const data = JSON.stringify({ step, p: m.p.map((v) => (typeof v === "number" && isFinite(v) ? Math.max(-1e7, Math.min(1e7, Math.round(v))) : 0)) });
+        this.sql.exec("INSERT INTO tracks(name,len,data,updated) VALUES(?,?,?,?) ON CONFLICT(name) DO UPDATE SET len=excluded.len, data=excluded.data, updated=excluded.updated",
+          name, len, data, Date.now());
+        // al massimo 500 piste salvate: via quelle aggiornate da più tempo
+        this.sql.exec("DELETE FROM tracks WHERE name NOT IN (SELECT name FROM tracks ORDER BY updated DESC LIMIT 500)");
+        this.broadcast(pid, gid, { t: "track", d: pid, name }, true);
+      }
       return;
     }
     if (m.t === "lap") {
@@ -490,5 +520,5 @@ export class Hub extends DurableObject {
 
 function lapOut(l) {
   const parse = (s) => { try { return s ? JSON.parse(s) : null; } catch (_) { return null; } };
-  return { ...l, wear: parse(l.wear), tyre: parse(l.tyre), press: parse(l.press) };
+  return { ...l, wear: parse(l.wear), tyre: parse(l.tyre), press: parse(l.press), has_trace: !!l.has_trace };
 }
