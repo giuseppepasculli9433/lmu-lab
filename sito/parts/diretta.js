@@ -20,6 +20,18 @@ function drChips(){
 }
 const drBar = (v, col) => '<div class="hbar"><i style="width:' + (dv(v) ? Math.round(clamp(v, 0, 1) * 100) : 0) + '%;background:' + col + '"></i></div>';
 const drSes = s => { const n = s.session; return typeof n !== 'number' ? (s.sessionName || '') : n === 0 ? 'Test' : n <= 4 ? 'Prove libere' : n <= 8 ? 'Qualifica' : n === 9 ? 'Warm-up' : n <= 13 ? 'Gara' : (s.sessionName || ''); };
+// guida e delta: dai campioni del pilota, 10 volte al secondo
+function drTick(){
+  if (!DR.open || view !== 'diretta' || $('#drBody').hidden || !RL.s || !RL.s.connected) return;
+  const s = RL.s, P = RL.ps, rpmF = dv(P.rpm) && dv(s.maxRpm) && s.maxRpm > 0 ? P.rpm / s.maxRpm : 0, st = dv(P.steer) ? P.steer : 0, w = Math.abs(st) * 50;
+  setH($('#drDrive'), '<div class="drsp"><b class="big">' + gearS(P.gear) + '</b><span class="lb2">marcia</span><b class="big">' + dn(P.speed) + '</b><span class="lb2">km/h</span></div>' +
+    '<div class="rb"><i style="clip-path:inset(0 ' + (100 - Math.round(clamp(rpmF, 0, 1) * 100)) + '% 0 0)"></i></div><span class="lb2 m">' + dn(P.rpm) + ' giri/min</span>' +
+    '<div class="ped"><span class="lb2">Gas</span>' + drBar(P.thr, 'var(--grn)') + '<span class="lb2">Freno</span>' + drBar(P.brk, 'var(--red)') + '<span class="lb2">Sterzo</span><div class="hbar drst"><i style="' + (st < 0 ? 'left:' + (50 - w) + '%' : 'left:50%') + ';width:' + w + '%"></i></div></div>' +
+    '<div class="drtags">' + (s.tcOn ? '<span>TC</span>' : '') + (s.absOn ? '<span>ABS</span>' : '') + (s.limiter ? '<span class="b">Limitatore</span>' : '') + '</div>');
+  const db = s.best > 0 ? P.delta : NaN, el = $('#drDl');
+  if (el){ el.textContent = dv(db) ? sg(db, 2) : '–'; el.style.color = !dv(db) ? '#fff' : db < 0 ? '#30D158' : '#FF453A'; }
+  const lt2 = $('#drLapT'); if (lt2 && s.timeIntoLap > 0) lt2.textContent = lt(lapNow(s));
+}
 const drKV = (k, v, c) => '<div><span class="lb2">' + k + '</span><b' + (c ? ' style="color:' + c + '"' : '') + '>' + v + '</b></div>';
 function drDraw(){
   if (!DR.open || view !== 'diretta' || !TM.code || !TM.drv.length) return;
@@ -31,18 +43,14 @@ function drDraw(){
   $('#drMsg').hidden = true; $('#drBody').hidden = false;
   const fl = s.underYellow ? 'Bandiera gialla' : '';
   $('#drHead').innerHTML = '<b>' + esc(name) + '</b><span>' + esc(s.model || s.car || '') + ' · ' + esc(s.cls || '') + '</span><span>' + esc(s.track || '') + ' · ' + esc(drSes(s)) + (dv(s.remaining) && s.remaining > 0 ? ' · ' + 'Fine tra' + ' ' + hms(s.remaining) : '') + '</span>' + (fl ? '<span class="drfl">' + fl + '</span>' : '') + (s.inPits ? '<span class="drfl box">Ai box</span>' : '');
-  const db = s.deltaBest, dc = !dv(db) ? '#fff' : db < 0 ? '#30D158' : '#FF453A';
+  const db = s.best > 0 ? RL.ps.delta : NaN, dc = !dv(db) ? '#fff' : db < 0 ? '#30D158' : '#FF453A';
   const p0 = v => dv(v) && v > 0, s2 = p0(s.lastS2) && p0(s.lastS1) && s.lastS2 > s.lastS1 ? s.lastS2 - s.lastS1 : NaN, s3 = p0(s.last) && p0(s.lastS2) && s.last > s.lastS2 ? s.last - s.lastS2 : NaN;
-  $('#drTimes').innerHTML = '<div class="drdl" style="color:' + dc + '">' + (dv(db) ? sg(db, 2) : '–') + '</div><span class="lb2">Delta sul migliore</span>' +
-    '<div class="drg3">' + drKV('Giro ' + (s.lap + 1), dv(s.timeIntoLap) && s.timeIntoLap > 0 ? lt(s.timeIntoLap) : '–') + drKV('Ultimo', lt(s.last)) + drKV('Migliore', lt(s.best), '#BF5AF2') + '</div>' +
+  $('#drTimes').innerHTML = '<div class="drdl" id="drDl" style="color:' + dc + '">' + (dv(db) ? sg(db, 2) : '–') + '</div><span class="lb2">Delta sul migliore</span>' +
+    '<div class="drg3">' + drKV('Giro ' + (s.lap + 1), '<span id="drLapT">' + (s.timeIntoLap > 0 ? lt(lapNow(s)) : '–') + '</span>') + drKV('Ultimo', lt(s.last)) + drKV('Migliore', lt(s.best), '#BF5AF2') + '</div>' +
     '<div class="drg3">' + drKV('S1', lt(s.lastS1)) + drKV('S2', lt(s2)) + drKV('S3', lt(s3)) + '</div>' +
     '<div class="drg3">' + drKV('Posizione', s.place ? 'P' + s.place : '–') + drKV('Davanti', dv(s.gapAhead) && s.gapAhead > 0 ? '+' + nf(s.gapAhead, 1) + ' s' : '–') + drKV('Dietro', dv(s.gapBehind) && s.gapBehind > 0 ? '−' + nf(s.gapBehind, 1) + ' s' : '–') + '</div>' +
     (s.lapInvalid ? '<p class="drw">Giro non valido' + (s.trackLimits ? ' · limiti della pista: ' + s.trackLimits : '') + '</p>' : '');
-  const rpmF = dv(s.rpm) && dv(s.maxRpm) && s.maxRpm > 0 ? s.rpm / s.maxRpm : 0, st = dv(s.steer) ? s.steer : 0, w = Math.abs(st) * 50;
-  $('#drDrive').innerHTML = '<div class="drsp"><b class="big">' + (s.gear < 0 ? 'R' : s.gear === 0 ? 'N' : s.gear) + '</b><span class="lb2">marcia</span><b class="big">' + dn(s.speed) + '</b><span class="lb2">km/h</span></div>' +
-    '<div class="rb"><i style="clip-path:inset(0 ' + (100 - Math.round(rpmF * 100)) + '% 0 0)"></i></div><span class="lb2 m">' + dn(s.rpm) + ' giri/min</span>' +
-    '<div class="ped"><span class="lb2">Gas</span>' + drBar(s.thr, 'var(--grn)') + '<span class="lb2">Freno</span>' + drBar(s.brk, 'var(--red)') + '<span class="lb2">Sterzo</span><div class="hbar drst"><i style="' + (st < 0 ? 'left:' + (50 - w) + '%' : 'left:50%') + ';width:' + w + '%"></i></div></div>' +
-    '<div class="drtags">' + (s.tcOn ? '<span>TC</span>' : '') + (s.absOn ? '<span>ABS</span>' : '') + (s.limiter ? '<span class="b">Limitatore</span>' : '') + '</div>';
+  drTick();
   const W = s.wheels || [];
   $('#drTyre').innerHTML = '<div class="drty">' + [0, 1, 2, 3].map(k => { const t = W[k] || {}, tt = t.temp || [], m = tt.length ? (tt[0] + tt[1] + tt[2]) / 3 : NaN;
     return '<div class="tq"><span class="lb2">' + TYN[k] + (dv(t.wear) ? ' · ' + Math.round(t.wear) + '%' : '') + '</span><b style="color:' + (dv(m) ? tcol(m) : '#fff') + '">' + dn(m, 0, '°') + '</b><div class="drz">' + tt.map(x => '<i style="background:' + tcol(x) + '">' + Math.round(x) + '</i>').join('') + '</div><span class="lb2">' + dn(t.press, 0, ' kPa') + (dv(t.brake) ? ' · freno ' + Math.round(t.brake) + '°' : '') + (t.flat ? ' · forata' : '') + '</span></div>'; }).join('') + '</div>' +

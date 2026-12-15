@@ -43,7 +43,7 @@ type TeamCfg struct {
 	Name   string `json:"n"`
 }
 
-// ---- campioni a 10 Hz e disegno della pista (riempiti dal campionatore a 50 Hz) ----
+// ---- campioni a 25 Hz e disegno della pista (riempiti dal campionatore a 50 Hz) ----
 
 var (
 	smu      sync.Mutex
@@ -74,7 +74,7 @@ func teamFrame(f *Frame) {
 	smu.Lock()
 	defer smu.Unlock()
 	t := float64(f.Stamp)
-	if t < lastSamp || t-lastSamp >= 0.1 {
+	if t < lastSamp || t-lastSamp >= 0.035 {
 		lastSamp = t
 		if len(samples) < 200 {
 			// F: un valore che manca (NaN) diventa null nel JSON invece di bloccare tutto il messaggio
@@ -413,7 +413,8 @@ func teamLoop(cfg *TeamCfg, stop chan struct{}) {
 	if u.Scheme == "http" {
 		scheme = "ws"
 	}
-	addr := scheme + "://" + u.Host + "/ws/agent?key=" + url.QueryEscape(cfg.Key)
+	// v=2: il programma sa mandare i dati veloci (solo i campioni) quando qualcuno guarda
+	addr := scheme + "://" + u.Host + "/ws/agent?key=" + url.QueryEscape(cfg.Key) + "&v=2"
 	outbox := []teamLap{}
 	wait := 2 * time.Second
 	for {
@@ -514,6 +515,9 @@ func teamSession(c *wsConn, cfg *TeamCfg, stop chan struct{}, outbox *[]teamLap)
 	defer ping.Stop()
 	n := 0
 	sentTrack := 0 // la pista si manda una volta per collegamento (quando è pronta)
+	// quando qualcuno guarda il server chiede un messaggio ogni 250 ms: quelli veloci portano solo i campioni,
+	// lo stato completo (gomme, benzina, auto in pista) parte al massimo una volta al secondo, la classifica ogni 5 secondi
+	var lastFull, lastStand time.Time
 	send := func(v any) bool {
 		b, err := json.Marshal(v)
 		if err != nil {
@@ -554,7 +558,12 @@ func teamSession(c *wsConn, cfg *TeamCfg, stop chan struct{}, outbox *[]teamLap)
 				}
 			case "rate":
 				if m.MS > 0 {
-					every = time.Duration(m.MS) * time.Millisecond
+					nw := time.Duration(m.MS) * time.Millisecond
+					// qualcuno ha appena aperto il sito: si parte subito, senza aspettare il giro lento
+					if nw < every {
+						tick.Reset(20 * time.Millisecond)
+					}
+					every = nw
 				}
 			case "ack":
 				keep := (*outbox)[:0]
@@ -578,21 +587,29 @@ func teamSession(c *wsConn, cfg *TeamCfg, stop chan struct{}, outbox *[]teamLap)
 				return 0, true
 			}
 		case <-tick.C:
-			n++
-			lv := eng.Live(getStatus())
-			// gioco chiuso: niente da mostrare, un segnale ogni 10 secondi basta (il server conta i messaggi)
+			now := time.Now()
+			full := now.Sub(lastFull) >= 950*time.Millisecond
+			live := map[string]any{"t": "live"}
 			idle := false
-			if m, isMap := lv.(map[string]any); isMap {
-				c, _ := m["connected"].(bool)
-				idle = !c
+			if full {
+				n++
+				lastFull = now
+				lv := eng.Live(getStatus())
+				// gioco chiuso: niente da mostrare, un segnale ogni 10 secondi basta (il server conta i messaggi)
+				if m, isMap := lv.(map[string]any); isMap {
+					c, _ := m["connected"].(bool)
+					idle = !c
+				}
+				live["s"] = lv
 			}
-			live := map[string]any{"t": "live", "s": lv}
-			if q := takeSamples(); len(q) > 0 && !idle {
+			// campioni solo se qualcuno guarda (ritmo veloce) o con i server di prima: se no si buttano
+			if q := takeSamples(); len(q) > 0 && !idle && every < 4*time.Second {
 				live["q"] = q
 			}
-			if !idle {
+			if full && !idle {
 				st := eng.StandingsOut()
-				if n%5 == 1 {
+				if now.Sub(lastStand) >= 4900*time.Millisecond {
+					lastStand = now
 					live["stand"] = st
 				}
 				c := make([][]F, 0, len(st))
@@ -611,8 +628,10 @@ func teamSession(c *wsConn, cfg *TeamCfg, stop chan struct{}, outbox *[]teamLap)
 					}
 				}
 			}
-			if !send(live) {
-				return 0, true
+			if full || live["q"] != nil {
+				if !send(live) {
+					return 0, true
+				}
 			}
 			next := every
 			if idle && next < 10*time.Second {

@@ -8,7 +8,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 
-const VERSION = "4.2";
+const VERSION = "4.3";
 const DAY_BUDGET = 100000; // richieste gratuite al giorno (Durable Objects, piano Free)
 const MAX_GARAGES = 1000; // codici attivi al massimo
 const TRACE_KEEP = 150; // giri con traccia conservati per pilota (oltre ai migliori)
@@ -163,10 +163,31 @@ export class Hub extends DurableObject {
     const ms = this.computeInterval();
     if (ms === this.interval) return;
     this.interval = ms;
-    const msg = JSON.stringify({ t: "rate", ms });
-    for (const ws of this.ctx.getWebSockets("agent")) {
-      try { ws.send(msg); } catch (_) {}
-    }
+    for (const ws of this.ctx.getWebSockets("agent")) this.sendRate(ws);
+  }
+
+  // ogni quanto manda il programma di un pilota: se qualcuno lo guarda 4 volte al secondo
+  // (meno se il budget del giorno si consuma), se no ogni 5 secondi. I programmi vecchi seguono il ritmo di prima.
+  agentRate(pid, v, except) {
+    if (!(v >= 2)) return this.interval;
+    const watched = this.ctx.getWebSockets("v:" + pid).some((x) => x !== except);
+    if (!watched) return Math.max(5000, this.interval);
+    const n = this.usage.n;
+    if (n < 0.35 * DAY_BUDGET) return 250;
+    if (n < 0.5 * DAY_BUDGET) return 500;
+    return this.interval;
+  }
+  sendRate(ws, except) {
+    const att = ws.deserializeAttachment() || {};
+    if (att.role !== "agent") return;
+    const ms = this.agentRate(att.pid, att.v, except);
+    if (att.ms === ms) return;
+    att.ms = ms;
+    ws.serializeAttachment(att);
+    try { ws.send(JSON.stringify({ t: "rate", ms })); } catch (_) {}
+  }
+  watchChanged(pid, except) {
+    for (const ws of this.ctx.getWebSockets("a:" + pid)) this.sendRate(ws, except);
   }
 
   // --- codici ---------------------------------------------------------------
@@ -355,9 +376,10 @@ export class Hub extends DurableObject {
     // una sola connessione per pilota: la nuova sostituisce la vecchia
     for (const old of this.ctx.getWebSockets("a:" + p.id)) { try { old.close(4000, "sostituita"); } catch (_) {} }
     const pair = new WebSocketPair();
+    const v = +(url.searchParams.get("v") || 0) || 0, ms = this.agentRate(p.id, v);
     this.ctx.acceptWebSocket(pair[1], ["agent", "a:" + p.id]);
-    pair[1].serializeAttachment({ role: "agent", pid: p.id, gid: p.garage_id });
-    pair[1].send(JSON.stringify({ t: "hello", driver: { id: p.id, name: p.name }, ms: this.interval }));
+    pair[1].serializeAttachment({ role: "agent", pid: p.id, gid: p.garage_id, v, ms });
+    pair[1].send(JSON.stringify({ t: "hello", driver: { id: p.id, name: p.name }, ms }));
     this.sql.exec("UPDATE pilots SET last_seen=? WHERE id=?", Date.now(), p.id);
     this.names.set(p.id, p.name);
     this.broadcast(p.id, p.garage_id, { t: "agent", d: p.id, on: true }, true);
@@ -379,9 +401,12 @@ export class Hub extends DurableObject {
       pair[1].send(JSON.stringify({ t: "pilots", pilots: this.pilots(g.id) }));
     } else {
       const l = this.live.get(pid);
-      const online = this.ctx.getWebSockets("a:" + pid).length > 0;
+      const agents = this.ctx.getWebSockets("a:" + pid), online = agents.length > 0;
       const fresh = l && Date.now() - l.ts < 20000;
-      pair[1].send(JSON.stringify({ t: "hello", d: pid, online, s: fresh ? l.s : null, stand: l ? l.stand : null, c: fresh ? l.c : null, ms: this.interval }));
+      // chi guarda adesso: il programma del pilota passa al ritmo veloce
+      this.watchChanged(pid);
+      const ms = online ? (agents[0].deserializeAttachment() || {}).ms || this.interval : this.interval;
+      pair[1].send(JSON.stringify({ t: "hello", d: pid, online, s: fresh ? l.s : null, stand: l ? l.stand : null, c: fresh ? l.c : null, ms }));
     }
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
@@ -406,16 +431,19 @@ export class Hub extends DurableObject {
     if (att.role !== "agent") return; // chi guarda non invia dati
     const pid = att.pid, gid = att.gid;
     if (m.t === "live") {
-      const cur = this.live.get(pid) || {};
-      const entry = { s: m.s || null, q: m.q || null, stand: m.stand || cur.stand || null, c: Array.isArray(m.c) ? m.c : cur.c || null, ts: Date.now(), n: (cur.n || 0) + 1 };
+      // due tipi di messaggio: completo (con lo stato "s") e veloce (solo i campioni "q", quando qualcuno guarda)
+      const cur = this.live.get(pid) || {}, full = !!m.s;
+      const entry = { s: full ? m.s : cur.s || null, q: m.q || null, stand: m.stand || cur.stand || null, c: Array.isArray(m.c) ? m.c : cur.c || null, ts: Date.now(), n: (cur.n || 0) + (full ? 1 : 0) };
       this.live.set(pid, entry);
-      const out = { t: "live", d: pid, s: entry.s, q: entry.q, c: Array.isArray(m.c) ? m.c : null, ts: entry.ts, ms: this.interval };
+      const out = { t: "live", d: pid, q: entry.q, ts: entry.ts, ms: att.ms || this.interval };
+      if (full) out.s = m.s;
+      if (Array.isArray(m.c)) out.c = m.c;
       if (m.stand) {
         out.stand = m.stand;
         this.nameFromGame(pid, gid, m.stand);
       }
       this.broadcast(pid, gid, out, false);
-      if (entry.n % 5 === 1) this.broadcastGarage(gid, { t: "sum", d: pid, live: this.summary(pid) });
+      if (full && entry.n % 5 === 1) this.broadcastGarage(gid, { t: "sum", d: pid, live: this.summary(pid) });
       return;
     }
     if (m.t === "track") {
@@ -458,6 +486,8 @@ export class Hub extends DurableObject {
 
   async webSocketClose(ws, code, reason) {
     const att = ws.deserializeAttachment() || {};
+    // non guarda più nessuno: il programma torna al ritmo lento
+    if (att.role === "view" && att.pid) this.watchChanged(att.pid, ws);
     if (att.role === "agent") {
       const still = this.ctx.getWebSockets("a:" + att.pid).filter((x) => x !== ws).length;
       if (!still) {

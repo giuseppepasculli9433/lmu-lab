@@ -3,7 +3,7 @@
 Telemetria e ingegneria di gara per Le Mans Ultimate: sito per telefono, tablet e PC (italiano e inglese), server su Cloudflare e programma per il PC che legge i dati del gioco.
 
 Sito: l'indirizzo workers.dev del Worker, in Cloudflare, Workers & Pages
-Ultimo aggiornamento: 15 dicembre 2026. Programma per il PC: versione 2.3.
+Ultimo aggiornamento: 15 dicembre 2026. Programma per il PC: versione 2.4.
 
 ## Cartelle
 
@@ -33,12 +33,14 @@ Solo il dispositivo che ha creato il codice può cambiarlo o togliere un pilota.
 Il sito non ha più una gara simulata: Live, Auto, Mappa 3D, Volante, Analisi, Strategia e Squadra mostrano i dati del pilota che si guarda, con il codice.
 
 - Il pilota si sceglie in «Diretta dei piloti» o in Squadra; se nessuno è scelto, il sito prende chi è in pista.
-- Il programma manda i dati di solito una volta al secondo, con i campioni a 10 Hz: il sito li riproduce con poco più di un secondo di ritardo, così auto, pedali e volante si muovono fluidi.
+- Quando qualcuno guarda un pilota, il suo programma manda i dati 4 volte al secondo (25 campioni al secondo di velocità, pedali, sterzo, marcia e delta): il sito li mostra con circa mezzo secondo di ritardo, fluidi. Lo stato completo (gomme, benzina, auto in pista) arriva una volta al secondo, la classifica ogni 5 secondi.
+- Quando nessuno guarda, il programma manda solo un aggiornamento ogni 5 secondi; anche il sito si stacca quando lo schermo è spento o l'app è in secondo piano. Così si resta nel piano gratuito di Cloudflare: se il budget del giorno si consuma, il server rallenta da solo (mezzo secondo, poi un secondo e oltre).
+- Con il programma 2.3 o precedente il sito funziona lo stesso, con un aggiornamento al secondo e circa un secondo di ritardo.
 - La pista della Mappa 3D e della mappa la disegna il programma dalle posizioni delle auto in gioco (un punto ogni 10 metri), di solito in meno di un giro, e il server la tiene per tutti.
 - Analisi e micro errori usano i giri registrati con la traccia: ogni giro si confronta con il migliore del pilota, e si può confrontare anche con il migliore degli altri piloti con lo stesso codice.
 - Senza codice o senza piloti in pista, le pagine dicono cosa fare al posto dei numeri. La Strategia funziona anche così, come calcolatore.
 
-Per questo serve il programma 2.3 su ogni PC dei piloti. Il programma propone da solo il sito da cui è stato scaricato, quindi segue anche un cambio di indirizzo.
+Per questo serve il programma 2.4 su ogni PC dei piloti. Il programma propone da solo il sito da cui è stato scaricato, quindi segue anche un cambio di indirizzo.
 
 ## Crediti
 

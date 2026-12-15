@@ -19,9 +19,9 @@ function updPStand(){
   const me = R.you, list = order().filter(c => c.cls === me.cls), ul = $('#pStand'); if (!ul) return;
   const h = ul.clientHeight || 300, rows = clamp(Math.floor((h + 3) / 35), 4, 14);
   $('#pStT').textContent = 'Classifica · ' + CLS[me.cls].n;
-  ul.innerHTML = standRows(list, me, rows);
+  setH(ul, standRows(list, me, rows));
 }
-// delta lungo il giro in corso, dai campioni a 10 Hz
+// delta lungo il giro in corso, dai campioni del pilota
 const DT = {lap: -1, rid: -1, v: new Float32Array(160)};
 function drawDTr(){
   const box = $('#dTr'); if (!box || !R) return;
@@ -78,7 +78,7 @@ function updPilota(){
     const col = t && bestS[k] && t <= bestS[k] + 5e-4 ? 'grn' : t ? 'yel' : '';
     sh += '<div class="sec ' + col + (old ? ' old' : '') + '"><span>Settore ' + (k + 1) + '</span><b class="big">' + (t ? lt(t) : '–') + '</b></div>';
   }
-  LV.secs.innerHTML = sh;
+  setH(LV.secs, sh);
   LV.pPos.textContent = 'P' + (pos + 1);
   LV.pCls.textContent = C.n + ' · P' + (s.place || ord.indexOf(c) + 1) + ' assoluta';
   const ah = oc[pos - 1], bh = oc[pos + 1];
@@ -103,7 +103,7 @@ function updPilota(){
   LV.rV.textContent = nf(Math.round((P.rpm || 0) / 10) * 10) + ' giri/min';
   // gomme
   const W = s.wheels || [], tt = [0, 1, 2, 3].map(k => W[k] && W[k].temp ? (W[k].temp[0] + W[k].temp[1] + W[k].temp[2]) / 3 : NaN), wr = [0, 1, 2, 3].map(k => W[k] ? W[k].wear : NaN);
-  LV.tyQ.innerHTML = [0, 1, 2, 3].map(q => '<div class="tq"><span class="lb2">' + TYN[q] + ' <span class="tw' + (W[q] && W[q].flat ? ' red">forata' : '">' + (wr[q] === wr[q] ? Math.round(wr[q]) + '%' : '–')) + '</span></span><b class="big" style="color:' + (tt[q] === tt[q] ? tcol(tt[q]) : '#fff') + '">' + (tt[q] === tt[q] ? Math.round(tt[q]) + '°' : '–') + '</b></div>').join('');
+  setH(LV.tyQ, [0, 1, 2, 3].map(q => '<div class="tq"><span class="lb2">' + TYN[q] + ' <span class="tw' + (W[q] && W[q].flat ? ' red">forata' : '">' + (wr[q] === wr[q] ? Math.round(wr[q]) + '%' : '–')) + '</span></span><b class="big" style="color:' + (tt[q] === tt[q] ? tcol(tt[q]) : '#fff') + '">' + (tt[q] === tt[q] ? Math.round(tt[q]) + '°' : '–') + '</b></div>').join(''));
   const aw = wr.filter(v => v === v), am = aw.length ? aw.reduce((a, b) => a + b, 0) / aw.length : NaN;
   LV.tyD.textContent = (s.compF || '') + (s.compR && s.compR !== s.compF ? ' / ' + s.compR : '') + (am === am ? ' · gomma rimasta ' + Math.round(am) + '%' : '');
 }
@@ -141,7 +141,7 @@ function updMapSide(){
   const v = Math.max(20, c.v || 0);
   const ah = on.filter(x => x.d > 0).sort((a, b) => a.d - b.d).slice(0, 2).reverse(), bh = on.filter(x => x.d <= 0).sort((a, b) => b.d - a.d).slice(0, 2);
   const row = x => { const o = x.o, C = CLS[o.cls]; return '<li><b><span class="cdot" style="background:' + C.col + '"></span>#' + esc(o.num) + ' ' + esc(o.drv) + '</b><small>' + C.n + ' · P' + cpos(o) + ' di classe' + (o.team ? ' · squadra' : '') + '</small><span class="g">' + (x.d > 0 ? '+' : '−') + nf(Math.abs(x.d) / v, 1) + ' s</span></li>'; };
-  LV.mNear.innerHTML = ah.map(row).join('') + me + bh.map(row).join('');
+  setH(LV.mNear, ah.map(row).join('') + me + bh.map(row).join(''));
 }
 function updTele(){
   const P = RL.ps, st = -(P.steer || 0), th = clamp(P.thr || 0, 0, 1), br = clamp(P.brk || 0, 0, 1);
@@ -152,7 +152,7 @@ function updTele(){
   LV.iSv.textContent = Math.abs(st) < .02 ? '0%' : Math.round(Math.abs(st) * 100) + '% ' + (st > 0 ? 'sx' : 'dx');
   LV.iV.textContent = Math.round(P.speed || 0); LV.iG.textContent = gearS(P.gear);
   const g = RL.g.length ? RL.g[RL.g.length - 1] : [0, 0], gm = RL.gm;
-  LV.gTxt.innerHTML = '<div><span class="k">In curva</span><b>' + nf(Math.abs(g[0]), 1) + ' G</b></div><div><span class="k">' + (g[1] < 0 ? 'In frenata' : 'In accelerazione') + '</span><b>' + nf(Math.abs(g[1]), 1) + ' G</b></div><div><span class="k">Max in curva nel giro</span><b>' + nf(gm.lat, 1) + ' G</b></div><div><span class="k">Max in frenata nel giro</span><b>' + nf(gm.brk, 1) + ' G</b></div>';
+  setH(LV.gTxt, '<div><span class="k">In curva</span><b>' + nf(Math.abs(g[0]), 1) + ' G</b></div><div><span class="k">' + (g[1] < 0 ? 'In frenata' : 'In accelerazione') + '</span><b>' + nf(Math.abs(g[1]), 1) + ' G</b></div><div><span class="k">Max in curva nel giro</span><b>' + nf(gm.lat, 1) + ' G</b></div><div><span class="k">Max in frenata nel giro</span><b>' + nf(gm.brk, 1) + ' G</b></div>');
 }
 function drawG(){
   const bx = $('#gBox'), cv = $('#gCv'), W = bx.clientWidth; if (!W) return;
@@ -356,7 +356,7 @@ function updVInputs(){
 }
 function updVHud(){
   const c = R.you, s = R.s, C = CLS[c.cls], oc = order().filter(o => o.cls === c.cls);
-  $('#h4Car').innerHTML = '<b>#' + esc(c.num) + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (s.inPits ? 'Ai box' : Math.round(RL.ps.speed || 0) + ' km/h · marcia ' + gearS(RL.ps.gear)) + '</span>';
+  setH($('#h4Car'), '<b>#' + esc(c.num) + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (s.inPits ? 'Ai box' : Math.round(RL.ps.speed || 0) + ' km/h · marcia ' + gearS(RL.ps.gear)) + '</span>');
 }
 function standRows(list, me, max){
   let rows = list.map((c, k) => ({c, k}));
@@ -380,12 +380,12 @@ function upd3DHud(){
   const h = $('#h3Car');
   if (G.cmp.on){ h.innerHTML = '<b>Confronto traiettorie</b><span><span class="lA">A</span> e <span class="lB">B</span> partono insieme dal traguardo</span>'; return; }
   const c = R.cars[G.focus] || R.you, C = CLS[c.cls], oc = order().filter(o => o.cls === c.cls);
-  h.innerHTML = '<b>#' + esc(c.num) + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (c.pit ? 'Ai box' : Math.round(c.you ? RL.ps.speed || 0 : c.v * 3.6) + ' km/h' + (c.you ? ' · marcia ' + gearS(RL.ps.gear) + ' · ' + lt(lapNow(R.s)) : '')) + '</span>';
+  setH(h, '<b>#' + esc(c.num) + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (c.pit ? 'Ai box' : Math.round(c.you ? RL.ps.speed || 0 : c.v * 3.6) + ' km/h' + (c.you ? ' · marcia ' + gearS(RL.ps.gear) + ' · ' + lt(lapNow(R.s)) : '')) + '</span>');
 }
 function updCList(){
   const G = G3, el = $('#cList'); if (!el || !R) return;
   const ord = order(), f = G ? G.focus : R.you.k;
-  el.innerHTML = ord.map((c, k) => '<button type="button" data-k="' + c.k + '" aria-pressed="' + (c.k === f) + '"><span class="m">P' + (k + 1) + '</span><span><span class="cn"><span class="cdot" style="background:' + CLS[c.cls].col + '"></span><b>#' + esc(c.num) + '</b> ' + esc(c.drv) + '</span><small>' + esc(c.model) + '</small></span><span class="m">' + (c.pit ? 'box' : k ? gapStr(ord[0], c) : '') + '</span></button>').join('');
+  setH(el, ord.map((c, k) => '<button type="button" data-k="' + c.k + '" aria-pressed="' + (c.k === f) + '"><span class="m">P' + (k + 1) + '</span><span><span class="cn"><span class="cdot" style="background:' + CLS[c.cls].col + '"></span><b>#' + esc(c.num) + '</b> ' + esc(c.drv) + '</span><small>' + esc(c.model) + '</small></span><span class="m">' + (c.pit ? 'box' : k ? gapStr(ord[0], c) : '') + '</span></button>').join(''));
 }
 // la linea colorata: il giro vero più recente del pilota (velocità o pedali)
 function buildLine3D(){

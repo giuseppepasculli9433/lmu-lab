@@ -1200,8 +1200,9 @@ function loop(now){
     let dt = (now - last) / 1000; last = now; if (dt > .25) dt = .25;
     tUi += dt; tSt += dt; t3 += dt; tTr += dt; tHd += dt;
     if (tHd > .5){ updHead(); tHd = 0; }
+    rlTick(dt);
+    if (view === 'diretta'){ tV += dt; if (tV > .1){ drTick(); tV = 0; } }
     if (R){
-      rlTick(dt);
       if (view === 'live'){
         if (tab === 'pilota'){ if (tUi > .1){ updPilota(); tUi = 0; } if (tSt > 1){ updPStand(); tSt = 0; } }
         else if (tab === 'classifica' && tSt > .5){ updStand(); tSt = 0; }
@@ -1398,6 +1399,18 @@ function drChips(){
 }
 const drBar = (v, col) => '<div class="hbar"><i style="width:' + (dv(v) ? Math.round(clamp(v, 0, 1) * 100) : 0) + '%;background:' + col + '"></i></div>';
 const drSes = s => { const n = s.session; return typeof n !== 'number' ? (s.sessionName || '') : n === 0 ? 'Test' : n <= 4 ? 'Prove libere' : n <= 8 ? 'Qualifica' : n === 9 ? 'Warm-up' : n <= 13 ? 'Gara' : (s.sessionName || ''); };
+// guida e delta: dai campioni del pilota, 10 volte al secondo
+function drTick(){
+  if (!DR.open || view !== 'diretta' || $('#drBody').hidden || !RL.s || !RL.s.connected) return;
+  const s = RL.s, P = RL.ps, rpmF = dv(P.rpm) && dv(s.maxRpm) && s.maxRpm > 0 ? P.rpm / s.maxRpm : 0, st = dv(P.steer) ? P.steer : 0, w = Math.abs(st) * 50;
+  setH($('#drDrive'), '<div class="drsp"><b class="big">' + gearS(P.gear) + '</b><span class="lb2">marcia</span><b class="big">' + dn(P.speed) + '</b><span class="lb2">km/h</span></div>' +
+    '<div class="rb"><i style="clip-path:inset(0 ' + (100 - Math.round(clamp(rpmF, 0, 1) * 100)) + '% 0 0)"></i></div><span class="lb2 m">' + dn(P.rpm) + ' giri/min</span>' +
+    '<div class="ped"><span class="lb2">Gas</span>' + drBar(P.thr, 'var(--grn)') + '<span class="lb2">Freno</span>' + drBar(P.brk, 'var(--red)') + '<span class="lb2">Sterzo</span><div class="hbar drst"><i style="' + (st < 0 ? 'left:' + (50 - w) + '%' : 'left:50%') + ';width:' + w + '%"></i></div></div>' +
+    '<div class="drtags">' + (s.tcOn ? '<span>TC</span>' : '') + (s.absOn ? '<span>ABS</span>' : '') + (s.limiter ? '<span class="b">Limitatore</span>' : '') + '</div>');
+  const db = s.best > 0 ? P.delta : NaN, el = $('#drDl');
+  if (el){ el.textContent = dv(db) ? sg(db, 2) : '–'; el.style.color = !dv(db) ? '#fff' : db < 0 ? '#30D158' : '#FF453A'; }
+  const lt2 = $('#drLapT'); if (lt2 && s.timeIntoLap > 0) lt2.textContent = lt(lapNow(s));
+}
 const drKV = (k, v, c) => '<div><span class="lb2">' + k + '</span><b' + (c ? ' style="color:' + c + '"' : '') + '>' + v + '</b></div>';
 function drDraw(){
   if (!DR.open || view !== 'diretta' || !TM.code || !TM.drv.length) return;
@@ -1409,18 +1422,14 @@ function drDraw(){
   $('#drMsg').hidden = true; $('#drBody').hidden = false;
   const fl = s.underYellow ? 'Bandiera gialla' : '';
   $('#drHead').innerHTML = '<b>' + esc(name) + '</b><span>' + esc(s.model || s.car || '') + ' · ' + esc(s.cls || '') + '</span><span>' + esc(s.track || '') + ' · ' + esc(drSes(s)) + (dv(s.remaining) && s.remaining > 0 ? ' · ' + 'Fine tra' + ' ' + hms(s.remaining) : '') + '</span>' + (fl ? '<span class="drfl">' + fl + '</span>' : '') + (s.inPits ? '<span class="drfl box">Ai box</span>' : '');
-  const db = s.deltaBest, dc = !dv(db) ? '#fff' : db < 0 ? '#30D158' : '#FF453A';
+  const db = s.best > 0 ? RL.ps.delta : NaN, dc = !dv(db) ? '#fff' : db < 0 ? '#30D158' : '#FF453A';
   const p0 = v => dv(v) && v > 0, s2 = p0(s.lastS2) && p0(s.lastS1) && s.lastS2 > s.lastS1 ? s.lastS2 - s.lastS1 : NaN, s3 = p0(s.last) && p0(s.lastS2) && s.last > s.lastS2 ? s.last - s.lastS2 : NaN;
-  $('#drTimes').innerHTML = '<div class="drdl" style="color:' + dc + '">' + (dv(db) ? sg(db, 2) : '–') + '</div><span class="lb2">Delta sul migliore</span>' +
-    '<div class="drg3">' + drKV('Giro ' + (s.lap + 1), dv(s.timeIntoLap) && s.timeIntoLap > 0 ? lt(s.timeIntoLap) : '–') + drKV('Ultimo', lt(s.last)) + drKV('Migliore', lt(s.best), '#BF5AF2') + '</div>' +
+  $('#drTimes').innerHTML = '<div class="drdl" id="drDl" style="color:' + dc + '">' + (dv(db) ? sg(db, 2) : '–') + '</div><span class="lb2">Delta sul migliore</span>' +
+    '<div class="drg3">' + drKV('Giro ' + (s.lap + 1), '<span id="drLapT">' + (s.timeIntoLap > 0 ? lt(lapNow(s)) : '–') + '</span>') + drKV('Ultimo', lt(s.last)) + drKV('Migliore', lt(s.best), '#BF5AF2') + '</div>' +
     '<div class="drg3">' + drKV('S1', lt(s.lastS1)) + drKV('S2', lt(s2)) + drKV('S3', lt(s3)) + '</div>' +
     '<div class="drg3">' + drKV('Posizione', s.place ? 'P' + s.place : '–') + drKV('Davanti', dv(s.gapAhead) && s.gapAhead > 0 ? '+' + nf(s.gapAhead, 1) + ' s' : '–') + drKV('Dietro', dv(s.gapBehind) && s.gapBehind > 0 ? '−' + nf(s.gapBehind, 1) + ' s' : '–') + '</div>' +
     (s.lapInvalid ? '<p class="drw">Giro non valido' + (s.trackLimits ? ' · limiti della pista: ' + s.trackLimits : '') + '</p>' : '');
-  const rpmF = dv(s.rpm) && dv(s.maxRpm) && s.maxRpm > 0 ? s.rpm / s.maxRpm : 0, st = dv(s.steer) ? s.steer : 0, w = Math.abs(st) * 50;
-  $('#drDrive').innerHTML = '<div class="drsp"><b class="big">' + (s.gear < 0 ? 'R' : s.gear === 0 ? 'N' : s.gear) + '</b><span class="lb2">marcia</span><b class="big">' + dn(s.speed) + '</b><span class="lb2">km/h</span></div>' +
-    '<div class="rb"><i style="clip-path:inset(0 ' + (100 - Math.round(rpmF * 100)) + '% 0 0)"></i></div><span class="lb2 m">' + dn(s.rpm) + ' giri/min</span>' +
-    '<div class="ped"><span class="lb2">Gas</span>' + drBar(s.thr, 'var(--grn)') + '<span class="lb2">Freno</span>' + drBar(s.brk, 'var(--red)') + '<span class="lb2">Sterzo</span><div class="hbar drst"><i style="' + (st < 0 ? 'left:' + (50 - w) + '%' : 'left:50%') + ';width:' + w + '%"></i></div></div>' +
-    '<div class="drtags">' + (s.tcOn ? '<span>TC</span>' : '') + (s.absOn ? '<span>ABS</span>' : '') + (s.limiter ? '<span class="b">Limitatore</span>' : '') + '</div>';
+  drTick();
   const W = s.wheels || [];
   $('#drTyre').innerHTML = '<div class="drty">' + [0, 1, 2, 3].map(k => { const t = W[k] || {}, tt = t.temp || [], m = tt.length ? (tt[0] + tt[1] + tt[2]) / 3 : NaN;
     return '<div class="tq"><span class="lb2">' + TYN[k] + (dv(t.wear) ? ' · ' + Math.round(t.wear) + '%' : '') + '</span><b style="color:' + (dv(m) ? tcol(m) : '#fff') + '">' + dn(m, 0, '°') + '</b><div class="drz">' + tt.map(x => '<i style="background:' + tcol(x) + '">' + Math.round(x) + '</i>').join('') + '</div><span class="lb2">' + dn(t.press, 0, ' kPa') + (dv(t.brake) ? ' · freno ' + Math.round(t.brake) + '°' : '') + (t.flat ? ' · forata' : '') + '</span></div>'; }).join('') + '</div>' +
@@ -1440,7 +1449,7 @@ function drDraw(){
 // I dati arrivano a pacchetti (di solito uno al secondo): il sito li riproduce con un piccolo ritardo,
 // così auto, pedali e volante si muovono fluidi.
 const RL = {pid: 0, manual: false, ws: null, got: false, wait: 1000, timer: 0, online: false,
-  s: null, sAt: 0, stand: [], c: [], cAt: 0, delay: 1250, drT: 0,
+  s: null, sAt: 0, stand: [], c: [], cAt: 0, delay: 1250, delayT: 1250, ms: 1000, off: null, ow: [], lastStamp: 0, need: [], paused: false, drT: 0,
   track: '', trackWant: '', trackBusy: false, trackMiss: 0,
   laps: [], lapsFor: '', lapsBusy: false, lapsAgain: false, prof: {}, profBusy: {},
   msgs: [], seenAl: new Set(), yq: [], yi: 0, dq: [], g: [], gm: {lat: 0, brk: 0, lap: -1}, trT: 0, gN: 0, latC: 0, lonC: 0,
@@ -1449,6 +1458,8 @@ let R = null;
 const DATA_VIEWS = ['live', 'auto', 'traiettorie', 'volante', 'analisi'];
 const rlOn = () => !!(TM.on && TM.code);
 const nn = v => v == null ? NaN : v;
+// riscrive un pezzo di pagina solo se è cambiato (meno lavoro per il telefono)
+const setH = (el, h) => { if (el && el._h !== h){ el._h = h; el.innerHTML = h; } };
 // classi del gioco -> classi del sito
 const mapCls = s => { s = String(s || '').toLowerCase(); return /hyper|lmh|lmdh/.test(s) ? 'HY' : /p2/.test(s) ? 'P2' : /p3/.test(s) ? 'P3' : /gte/.test(s) ? 'GTE' : 'GT3'; };
 const carModel = s => String(s || '').replace(/#\s*\d+/, '').replace(/:.*$/, '').replace(/\s+/g, ' ').trim();
@@ -1474,9 +1485,13 @@ function rlEnsure(){
   else if (pid && !RL.ws && !RL.timer) rlConnect();
   rlPaint();
 }
+D.addEventListener('visibilitychange', () => {
+  if (D.hidden){ if (RL.ws || RL.timer){ rlClose(); RL.paused = true; } }
+  else if (RL.paused){ RL.paused = false; RL.wait = 1000; if (rlOn() && RL.pid) rlConnect(); }
+});
 function rlStop(){ rlClose(); RL.pid = 0; RL.manual = false; rlReset(); rlPaint(); if (view === 'diretta') drOpen(); }
 function rlReset(){
-  Object.assign(RL, {s: null, stand: [], c: [], online: false, got: false, yq: [], yi: 0, dq: [], g: [], msgs: [], seenAl: new Set(), laps: [], lapsFor: '', prof: {}, trT: 0, wait: 1000});
+  Object.assign(RL, {s: null, stand: [], c: [], online: false, got: false, yq: [], yi: 0, dq: [], g: [], msgs: [], seenAl: new Set(), laps: [], lapsFor: '', prof: {}, trT: 0, wait: 1000, off: null, ow: [], lastStamp: 0, need: [], delayT: 1250});
   RL.gm = {lat: 0, brk: 0, lap: -1};
   R = null; RL.rid++;
   TRC.v.fill(0); TRC.th.fill(0); TRC.br.fill(0); TRC.st.fill(0);
@@ -1501,21 +1516,25 @@ function rlConnect(){
 }
 function rlMsg(m){
   if (m.t === 'hello'){ RL.got = true; RL.wait = 1000; RL.online = m.online; if (m.stand) RL.stand = m.stand; if (m.s) rlLive(m.s, null, m.c, m.ms); else rlPaint(); }
-  else if (m.t === 'live' && m.d === RL.pid){ RL.online = true; if (m.stand) RL.stand = m.stand; rlLive(m.s, m.q, m.c, m.ms); }
+  else if (m.t === 'live' && m.d === RL.pid){
+    RL.online = true; if (m.stand) RL.stand = m.stand;
+    // messaggio completo (con lo stato) o veloce (solo i campioni, 4 al secondo quando qualcuno guarda)
+    if (m.s) rlLive(m.s, m.q, m.c, m.ms); else rlFast(m.q, m.ms);
+  }
   else if (m.t === 'agent' && m.d === RL.pid){ RL.online = m.on; if (!m.on){ RL.s = null; R = null; } rlPaint(); }
   else if (m.t === 'track' && m.d === RL.pid){ RL.trackMiss = 0; if (RL.s && m.name === RL.s.track && !TC['g:' + m.name]) rlTrack(m.name); }
   else if (m.t === 'lap' && m.d === RL.pid) rlLaps();
   if (view === 'diretta' && (m.t !== 'live' || Date.now() - RL.drT > 300)){ RL.drT = Date.now(); drDraw(); }
 }
-// un messaggio dal programma: sessione, campioni a 10 Hz, posizione delle auto
+// un messaggio dal programma: sessione, campioni del pilota, posizione delle auto
 function rlLive(s, q, c, ms){
   const prev = RL.s, now = performance.now();
   RL.s = s; RL.sAt = now;
-  if (ms > 0) RL.delay = clamp(ms + 250, 1100, 16000);
   if (!s || !s.connected){ R = null; rlPaint(); return; }
-  if (prev && prev.track !== s.track){ RL.prof = {}; RL.laps = []; RL.lapsFor = ''; RL.yq = []; RL.dq = []; }
-  if (q && q.length){ const tl = q[q.length - 1][0]; for (const x of q){ let age = tl - x[0]; if (!(age >= 0 && age < 60)) age = 0; rlSample(x, now - age * 1000); } }
-  if (c){ RL.c = c; RL.cAt = now; }
+  if (prev && prev.track !== s.track){ RL.prof = {}; RL.laps = []; RL.lapsFor = ''; RL.yq = []; RL.dq = []; RL.off = null; }
+  const st = rlSamples(q, ms, now);
+  // le posizioni delle auto sono prese insieme all'ultimo campione
+  if (c){ RL.c = c; RL.cAt = now; RL.cStamp = st || now - 60; }
   if (s.alerts) for (const a of s.alerts){
     if (RL.seenAl.has(a.id)) continue;
     RL.seenAl.add(a.id); RL.msgs.push({t: a.t, k: a.level === 'crit' || a.level === 'warn' ? 'warn' : 'info', tx: a.text}); if (RL.msgs.length > 40) RL.msgs.shift();
@@ -1525,7 +1544,30 @@ function rlLive(s, q, c, ms){
   if (RL.lapsFor !== RL.pid + '|' + s.track + '|' + s.lapsCount) rlLaps();
   rlBuild();
 }
-// campioni a 10 Hz: [tempo, metri nel giro, km/h, gas, freno, sterzo, marcia, giri motore, delta, g laterale, g longitudinale]
+// i soli campioni, tra un messaggio completo e l'altro
+function rlFast(q, ms){ rlSamples(q, ms, performance.now()); }
+// Ogni campione ha il tempo del gioco: diventa tempo del browser con lo scarto più piccolo visto (il messaggio
+// arrivato più in fretta). Il ritardo della riproduzione si adatta a quanto tardano davvero i messaggi:
+// con 4 messaggi al secondo resta intorno a mezzo secondo.
+function rlSamples(q, ms, now){
+  if (ms > 0) RL.ms = ms;
+  if (!q || !q.length) return 0;
+  const tl = q[q.length - 1][0] * 1000, o = now - tl, W = RL.ow;
+  if (!(tl === tl)) return 0;
+  W.push(o); if (W.length > 8) W.shift();
+  if (RL.off == null || Math.abs(o - RL.off) > 5000){ RL.off = o; W.length = 0; W.push(o); RL.lastStamp = 0; RL.need = []; }
+  else if (o < RL.off) RL.off = o;
+  // dopo una pausa del gioco lo scarto cresce e resta alto: si riparte da lì
+  else if (W.length >= 8){ const mn = Math.min(...W); if (mn > RL.off + 150) RL.off = mn; }
+  for (const x of q) rlSample(x, x[0] * 1000 + RL.off);
+  // quanto deve aspettare la riproduzione perché ci sia sempre un campione: arrivo di adesso meno il campione più nuovo di prima
+  if (RL.lastStamp){ const e = now - RL.lastStamp; if (e > 0 && e < 4000){ RL.need.push(e); if (RL.need.length > 40) RL.need.shift(); } }
+  RL.lastStamp = tl + RL.off;
+  const a = RL.need.slice().sort((x, y) => x - y), p = a.length >= 4 ? a[Math.floor(a.length * .9)] : RL.ms + 300;
+  RL.delayT = clamp(p + 60, 200, 16000);
+  return RL.lastStamp;
+}
+// campioni (25 al secondo con il programma 2.4): [tempo, metri nel giro, km/h, gas, freno, sterzo, marcia, giri motore, delta, g laterale, g longitudinale]
 function rlSample(x, t){
   const yq = RL.yq, lastT = yq.length ? yq[yq.length - 1].t : -1e9;
   if (t <= lastT) t = lastT + 1;
@@ -1539,7 +1581,7 @@ function rlSample(x, t){
   // delta lungo il giro in corso
   if (d === d){
     if (RL.dq.length && d < RL.dq[RL.dq.length - 1][0] - 200) RL.dq = [];
-    RL.dq.push([d, dl]); if (RL.dq.length > 4000) RL.dq.shift();
+    RL.dq.push([d, dl]); if (RL.dq.length > 9000) RL.dq.shift();
   }
 }
 // il campione al tempo t (ms del browser), a metà tra i due vicini
@@ -1550,7 +1592,9 @@ function smpAt(t){
   let i = RL.yi; if (!(i < n - 1) || q[i].t > t) i = 0;
   while (i < n - 2 && q[i + 1].t <= t) i++;
   RL.yi = i;
-  const a = q[i], b = q[i + 1], f = (t - a.t) / Math.max(1, b.t - a.t), L = R ? R.T.L : 1e9;
+  const a = q[i], b = q[i + 1];
+  if (b.t - a.t > 1000) return t - a.t < 200 ? a : b;
+  const f = (t - a.t) / Math.max(1, b.t - a.t), L = R ? R.T.L : 1e9;
   let dd = b.d - a.d; if (dd < -L / 2) dd += L; if (dd > L / 2) dd -= L;
   const m = (x, y) => x !== x || y !== y ? (f < .5 ? x : y) : x + (y - x) * f;
   return {t, d: a.d + dd * f, v: m(a.v, b.v), th: m(a.th, b.th), br: m(a.br, b.br), st: m(a.st, b.st), g: f < .5 ? a.g : b.g, rpm: m(a.rpm, b.rpm), dl: m(a.dl, b.dl), la: m(a.la, b.la), lo: m(a.lo, b.lo)};
@@ -1670,9 +1714,11 @@ function rlBuild(){
     const q = cpos[r.id];
     if (q && q[1] != null && c.hAt !== RL.cAt){
       c.hAt = RL.cAt;
+      const ts = RL.cStamp || RL.cAt;
       const x = -(q[4] || 0), z = q[5] || 0, i = Math.floor(((q[1] / T.L * T.N) % T.N + T.N) % T.N) % T.N;
       const lat = clamp((x - T.x[i]) * T.nx[i] + (z - T.z[i]) * T.nz[i], -T.w / 2 - 3, T.w / 2 + 3);
-      c.h.push({t: RL.cAt, d: q[1], v: Math.max(0, q[2] || 0) / 3.6, p: !!q[3], x, z, lat});
+      if (c.h.length && ts <= c.h[c.h.length - 1].t) c.h.length = 0;
+      c.h.push({t: ts, d: q[1], v: Math.max(0, q[2] || 0) / 3.6, p: !!q[3], x, z, lat});
       if (c.h.length > 8) c.h.shift();
     }
     return c;
@@ -1691,10 +1737,12 @@ function rlBuild(){
   rlPaint();
   if (fresh){ setHead(); buildChips(); if (view) onView(view, tab); }
 }
-// ogni fotogramma: il pilota guardato dai campioni a 10 Hz, le altre auto dalle istantanee, tutto con lo stesso ritardo
+// ogni fotogramma: il pilota guardato dai suoi campioni, le altre auto dalle istantanee, tutto con lo stesso ritardo
 function rlTick(dt){
-  if (!R) return;
-  const T = R.T, N = T.N, L = T.L, tr = performance.now() - RL.delay, P = RL.ps;
+  if (!RL.s) return;
+  // il ritardo va verso quello che serve: sale in fretta, scende piano (niente scatti)
+  RL.delay += (RL.delayT - RL.delay) * Math.min(1, dt * (RL.delayT > RL.delay ? 3 : .5));
+  const tr = performance.now() - RL.delay, P = RL.ps;
   const a = smpAt(tr);
   if (a){
     P.speed = a.v; P.gear = a.g; P.thr = a.th; P.brk = a.br; P.steer = a.st; P.rpm = a.rpm; P.delta = a.dl; P.lat = a.la; P.lon = a.lo; P.d = a.d;
@@ -1707,32 +1755,60 @@ function rlTick(dt){
       if (++RL.gN % 2 === 0 && b.la === b.la && b.lo === b.lo){
         const la = b.la * (RL.latC < 0 ? -1 : 1), lo = b.lo * (RL.lonC < 0 ? -1 : 1);
         RL.g.push([la, lo]); if (RL.g.length > 40) RL.g.shift();
-        const lp = R.s.lap; if (RL.gm.lap !== lp) RL.gm = {lat: 0, brk: 0, lap: lp};
+        const lp = RL.s.lap; if (RL.gm.lap !== lp) RL.gm = {lat: 0, brk: 0, lap: lp};
         RL.gm.lat = Math.max(RL.gm.lat, Math.abs(la)); RL.gm.brk = Math.max(RL.gm.brk, -lo);
       }
     }
   } else {
-    const s = R.s;
+    const s = RL.s;
     Object.assign(P, {speed: s.speed, gear: s.gear, thr: s.thr, brk: s.brk, steer: s.steer, rpm: s.rpm, delta: nn(s.deltaBest), lat: s.latG || 0, lon: s.lonG || 0, d: s.lapDist});
   }
+  // le auto: solo con la pista pronta
+  if (!R) return;
+  const T = R.T, N = T.N, L = T.L, wrap = e => ((e + L / 2) % L + L) % L - L / 2;
   for (const c of R.cars){
     const H = c.h;
     let d = null, v = c.v, lat = null, pit = !!c.pit, x = null, z = null;
     if (H.length){
       let i = H.length - 1; while (i > 0 && H[i].t > tr) i--;
       const A = H[i], B = H[i + 1];
-      if (B && tr >= A.t){
-        const f = (tr - A.t) / Math.max(1, B.t - A.t); let dd = B.d - A.d; if (dd < -L / 2) dd += L; if (dd > L / 2) dd -= L;
-        d = A.d + dd * f; v = A.v + (B.v - A.v) * f; lat = A.lat + (B.lat - A.lat) * f; pit = f < .5 ? A.p : B.p; x = A.x + (B.x - A.x) * f; z = A.z + (B.z - A.z) * f;
+      // la velocità in un'istantanea si ricava dai metri fatti tra quelle vicine (più affidabile del numero di velocità)
+      const seg = (P, Q) => { const h = (Q.t - P.t) / 1000; return P.p || Q.p || !(h > .2 && h < 3) ? null : wrap(Q.d - P.d) / h; };
+      const vAt = k => { const a = k > 0 ? seg(H[k - 1], H[k]) : null, b = k < H.length - 1 ? seg(H[k], H[k + 1]) : null; return Math.max(0, a != null && b != null ? (a + b) / 2 : a != null ? a : b != null ? b : H[k].v); };
+      if (B && tr >= A.t && B.t - A.t < 3000){
+        const h = (B.t - A.t) / 1000, f = (tr - A.t) / Math.max(1, B.t - A.t), dd = wrap(B.d - A.d);
+        if (!A.p && !B.p && Math.abs(dd) < 120 * h + 50){
+          // tra due istantanee: curva morbida che segue le velocità (frenate e uscite più vere)
+          const vA = vAt(i), vB = vAt(i + 1), f2 = f * f, f3 = f2 * f;
+          d = A.d + (f3 - 2 * f2 + f) * h * vA + (3 * f2 - 2 * f3) * dd + (f3 - f2) * h * vB;
+          v = vA + (vB - vA) * f;
+        } else { d = A.d + dd * f; v = A.v + (B.v - A.v) * f; }
+        lat = A.lat + (B.lat - A.lat) * f; pit = f < .5 ? A.p : B.p; x = A.x + (B.x - A.x) * f; z = A.z + (B.z - A.z) * f;
+      } else if (B && tr >= A.t){
+        // buco lungo (schermo spento, collegamento perso): niente viaggi attraverso la pista
+        d = B.d; v = B.v; lat = B.lat; pit = B.p; x = B.x; z = B.z;
       } else {
-        const ex = clamp((tr - A.t) / 1000, 0, 3);
-        d = A.d + (A.p ? 0 : A.v * ex); v = A.v; lat = A.lat; pit = A.p; x = A.x; z = A.z;
+        // dopo l'ultima istantanea: avanti alla sua velocità per al massimo 2 secondi
+        const ex = clamp((tr - A.t) / 1000, 0, 2), vA = A.p ? 0 : vAt(i);
+        d = A.d + vA * ex; v = vA; lat = A.lat; pit = A.p; x = A.x; z = A.z;
       }
     }
     if (c.you && a && !pit && a.d === a.d){ d = a.d; v = (a.v || 0) / 3.6; }
     if (d == null || d !== d) continue;
+    // quando arriva un'istantanea nuova la posizione non salta: lo scarto si assorbe un po' alla volta
+    if (!c.you && c.hSeen !== c.hAt){
+      if (c.dShow != null && !pit){ const e = wrap(c.dShow + c.v * dt - d); if (Math.abs(e) < 80) c.off = (c.off || 0) + e; }
+      c.hSeen = c.hAt;
+    }
+    if (c.off){
+      // si recupera dolcemente, al massimo 30 m/s in più o in meno: a occhio non si vede
+      const m = Math.abs(c.off), st = Math.min(m, Math.max(m * dt / .3, 0), 30 * dt);
+      c.off -= Math.sign(c.off) * st;
+      if (Math.abs(c.off) < .05 || pit) c.off = 0;
+      d += c.off;
+    }
     d = ((d % L) + L) % L;
-    c.fi = d / L * N; c.v = v || 0; c.pit = pit ? 1 : 0;
+    c.dShow = d; c.fi = d / L * N; c.v = v || 0; c.pit = pit ? 1 : 0;
     if (lat != null) c.lat = lat;
     if (x != null){ c.x = x; c.z = z; }
   }
@@ -1747,7 +1823,7 @@ function rlPaint(){
   if (cn){
     const p = TM.drv.find(d => d.id === RL.pid), live = !!R, multi = live && TM.drv.length > 1;
     cn.classList.toggle('real', live);
-    cn.innerHTML = '<i></i><span>' + (live ? (R.you.pit ? 'Ai box' : 'In pista') + ' ·' : TM.code ? 'Nessuno in pista ·' : 'Nessun dato ·') + '</span><b class="ct">' + (live ? esc(p ? p.name : R.you.drv) : 'Collega' + '<em class="c2"> ' + 'il PC' + '</em>') + '</b>';
+    setH(cn, '<i></i><span>' + (live ? (R.you.pit ? 'Ai box' : 'In pista') + ' ·' : TM.code ? 'Nessuno in pista ·' : 'Nessun dato ·') + '</span><b class="ct">' + (live ? esc(p ? p.name : R.you.drv) : 'Collega' + '<em class="c2"> ' + 'il PC' + '</em>') + '</b>');
     cn.setAttribute('href', multi ? '#diretta' : '#collega'); cn.dataset.v = multi ? 'diretta' : 'collega';
     if (cn.dataset.v === view) cn.setAttribute('aria-current', 'page'); else cn.removeAttribute('aria-current');
   }
@@ -1763,7 +1839,7 @@ function rlPaint(){
   else if (!RL.online){ t = (p ? p.name + ': ' : '') + 'il programma sul PC non è acceso.'; h = 'Appena il pilota apre LMU Ingegnere, qui arrivano i suoi dati.' + (TM.drv.length > 1 ? ' ' + 'Per guardare un altro pilota vai su <a href="#diretta">Diretta dei piloti</a>.' : ''); }
   else if (!RL.s || !RL.s.connected){ t = (p ? p.name + ': ' : '') + 'programma acceso, in attesa del gioco.'; h = 'Appena il pilota entra in pista in LMU, qui arrivano i dati.'; }
   else { t = 'Sto disegnando la pista…'; h = 'Il programma la ricava dalle auto in pista: di solito basta meno di un giro.'; }
-  nd.innerHTML = '<b>' + t + '</b>' + (h ? '<p>' + h + '</p>' : '');
+  setH(nd, '<b>' + t + '</b>' + (h ? '<p>' + h + '</p>' : ''));
 }
 // ---------- pagine con i dati veri ----------
 const order = () => R.cars.slice().sort((a, b) => (a.pos || 999) - (b.pos || 999));
@@ -1786,9 +1862,9 @@ function updPStand(){
   const me = R.you, list = order().filter(c => c.cls === me.cls), ul = $('#pStand'); if (!ul) return;
   const h = ul.clientHeight || 300, rows = clamp(Math.floor((h + 3) / 35), 4, 14);
   $('#pStT').textContent = 'Classifica · ' + CLS[me.cls].n;
-  ul.innerHTML = standRows(list, me, rows);
+  setH(ul, standRows(list, me, rows));
 }
-// delta lungo il giro in corso, dai campioni a 10 Hz
+// delta lungo il giro in corso, dai campioni del pilota
 const DT = {lap: -1, rid: -1, v: new Float32Array(160)};
 function drawDTr(){
   const box = $('#dTr'); if (!box || !R) return;
@@ -1845,7 +1921,7 @@ function updPilota(){
     const col = t && bestS[k] && t <= bestS[k] + 5e-4 ? 'grn' : t ? 'yel' : '';
     sh += '<div class="sec ' + col + (old ? ' old' : '') + '"><span>Settore ' + (k + 1) + '</span><b class="big">' + (t ? lt(t) : '–') + '</b></div>';
   }
-  LV.secs.innerHTML = sh;
+  setH(LV.secs, sh);
   LV.pPos.textContent = 'P' + (pos + 1);
   LV.pCls.textContent = C.n + ' · P' + (s.place || ord.indexOf(c) + 1) + ' assoluta';
   const ah = oc[pos - 1], bh = oc[pos + 1];
@@ -1870,7 +1946,7 @@ function updPilota(){
   LV.rV.textContent = nf(Math.round((P.rpm || 0) / 10) * 10) + ' giri/min';
   // gomme
   const W = s.wheels || [], tt = [0, 1, 2, 3].map(k => W[k] && W[k].temp ? (W[k].temp[0] + W[k].temp[1] + W[k].temp[2]) / 3 : NaN), wr = [0, 1, 2, 3].map(k => W[k] ? W[k].wear : NaN);
-  LV.tyQ.innerHTML = [0, 1, 2, 3].map(q => '<div class="tq"><span class="lb2">' + TYN[q] + ' <span class="tw' + (W[q] && W[q].flat ? ' red">forata' : '">' + (wr[q] === wr[q] ? Math.round(wr[q]) + '%' : '–')) + '</span></span><b class="big" style="color:' + (tt[q] === tt[q] ? tcol(tt[q]) : '#fff') + '">' + (tt[q] === tt[q] ? Math.round(tt[q]) + '°' : '–') + '</b></div>').join('');
+  setH(LV.tyQ, [0, 1, 2, 3].map(q => '<div class="tq"><span class="lb2">' + TYN[q] + ' <span class="tw' + (W[q] && W[q].flat ? ' red">forata' : '">' + (wr[q] === wr[q] ? Math.round(wr[q]) + '%' : '–')) + '</span></span><b class="big" style="color:' + (tt[q] === tt[q] ? tcol(tt[q]) : '#fff') + '">' + (tt[q] === tt[q] ? Math.round(tt[q]) + '°' : '–') + '</b></div>').join(''));
   const aw = wr.filter(v => v === v), am = aw.length ? aw.reduce((a, b) => a + b, 0) / aw.length : NaN;
   LV.tyD.textContent = (s.compF || '') + (s.compR && s.compR !== s.compF ? ' / ' + s.compR : '') + (am === am ? ' · gomma rimasta ' + Math.round(am) + '%' : '');
 }
@@ -1908,7 +1984,7 @@ function updMapSide(){
   const v = Math.max(20, c.v || 0);
   const ah = on.filter(x => x.d > 0).sort((a, b) => a.d - b.d).slice(0, 2).reverse(), bh = on.filter(x => x.d <= 0).sort((a, b) => b.d - a.d).slice(0, 2);
   const row = x => { const o = x.o, C = CLS[o.cls]; return '<li><b><span class="cdot" style="background:' + C.col + '"></span>#' + esc(o.num) + ' ' + esc(o.drv) + '</b><small>' + C.n + ' · P' + cpos(o) + ' di classe' + (o.team ? ' · squadra' : '') + '</small><span class="g">' + (x.d > 0 ? '+' : '−') + nf(Math.abs(x.d) / v, 1) + ' s</span></li>'; };
-  LV.mNear.innerHTML = ah.map(row).join('') + me + bh.map(row).join('');
+  setH(LV.mNear, ah.map(row).join('') + me + bh.map(row).join(''));
 }
 function updTele(){
   const P = RL.ps, st = -(P.steer || 0), th = clamp(P.thr || 0, 0, 1), br = clamp(P.brk || 0, 0, 1);
@@ -1919,7 +1995,7 @@ function updTele(){
   LV.iSv.textContent = Math.abs(st) < .02 ? '0%' : Math.round(Math.abs(st) * 100) + '% ' + (st > 0 ? 'sx' : 'dx');
   LV.iV.textContent = Math.round(P.speed || 0); LV.iG.textContent = gearS(P.gear);
   const g = RL.g.length ? RL.g[RL.g.length - 1] : [0, 0], gm = RL.gm;
-  LV.gTxt.innerHTML = '<div><span class="k">In curva</span><b>' + nf(Math.abs(g[0]), 1) + ' G</b></div><div><span class="k">' + (g[1] < 0 ? 'In frenata' : 'In accelerazione') + '</span><b>' + nf(Math.abs(g[1]), 1) + ' G</b></div><div><span class="k">Max in curva nel giro</span><b>' + nf(gm.lat, 1) + ' G</b></div><div><span class="k">Max in frenata nel giro</span><b>' + nf(gm.brk, 1) + ' G</b></div>';
+  setH(LV.gTxt, '<div><span class="k">In curva</span><b>' + nf(Math.abs(g[0]), 1) + ' G</b></div><div><span class="k">' + (g[1] < 0 ? 'In frenata' : 'In accelerazione') + '</span><b>' + nf(Math.abs(g[1]), 1) + ' G</b></div><div><span class="k">Max in curva nel giro</span><b>' + nf(gm.lat, 1) + ' G</b></div><div><span class="k">Max in frenata nel giro</span><b>' + nf(gm.brk, 1) + ' G</b></div>');
 }
 function drawG(){
   const bx = $('#gBox'), cv = $('#gCv'), W = bx.clientWidth; if (!W) return;
@@ -2123,7 +2199,7 @@ function updVInputs(){
 }
 function updVHud(){
   const c = R.you, s = R.s, C = CLS[c.cls], oc = order().filter(o => o.cls === c.cls);
-  $('#h4Car').innerHTML = '<b>#' + esc(c.num) + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (s.inPits ? 'Ai box' : Math.round(RL.ps.speed || 0) + ' km/h · marcia ' + gearS(RL.ps.gear)) + '</span>';
+  setH($('#h4Car'), '<b>#' + esc(c.num) + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (s.inPits ? 'Ai box' : Math.round(RL.ps.speed || 0) + ' km/h · marcia ' + gearS(RL.ps.gear)) + '</span>');
 }
 function standRows(list, me, max){
   let rows = list.map((c, k) => ({c, k}));
@@ -2147,12 +2223,12 @@ function upd3DHud(){
   const h = $('#h3Car');
   if (G.cmp.on){ h.innerHTML = '<b>Confronto traiettorie</b><span><span class="lA">A</span> e <span class="lB">B</span> partono insieme dal traguardo</span>'; return; }
   const c = R.cars[G.focus] || R.you, C = CLS[c.cls], oc = order().filter(o => o.cls === c.cls);
-  h.innerHTML = '<b>#' + esc(c.num) + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (c.pit ? 'Ai box' : Math.round(c.you ? RL.ps.speed || 0 : c.v * 3.6) + ' km/h' + (c.you ? ' · marcia ' + gearS(RL.ps.gear) + ' · ' + lt(lapNow(R.s)) : '')) + '</span>';
+  setH(h, '<b>#' + esc(c.num) + ' ' + esc(c.model) + '</b><span>' + esc(c.drv) + ' · P' + (oc.indexOf(c) + 1) + ' ' + C.n + '</span><span class="m">' + (c.pit ? 'Ai box' : Math.round(c.you ? RL.ps.speed || 0 : c.v * 3.6) + ' km/h' + (c.you ? ' · marcia ' + gearS(RL.ps.gear) + ' · ' + lt(lapNow(R.s)) : '')) + '</span>');
 }
 function updCList(){
   const G = G3, el = $('#cList'); if (!el || !R) return;
   const ord = order(), f = G ? G.focus : R.you.k;
-  el.innerHTML = ord.map((c, k) => '<button type="button" data-k="' + c.k + '" aria-pressed="' + (c.k === f) + '"><span class="m">P' + (k + 1) + '</span><span><span class="cn"><span class="cdot" style="background:' + CLS[c.cls].col + '"></span><b>#' + esc(c.num) + '</b> ' + esc(c.drv) + '</span><small>' + esc(c.model) + '</small></span><span class="m">' + (c.pit ? 'box' : k ? gapStr(ord[0], c) : '') + '</span></button>').join('');
+  setH(el, ord.map((c, k) => '<button type="button" data-k="' + c.k + '" aria-pressed="' + (c.k === f) + '"><span class="m">P' + (k + 1) + '</span><span><span class="cn"><span class="cdot" style="background:' + CLS[c.cls].col + '"></span><b>#' + esc(c.num) + '</b> ' + esc(c.drv) + '</span><small>' + esc(c.model) + '</small></span><span class="m">' + (c.pit ? 'box' : k ? gapStr(ord[0], c) : '') + '</span></button>').join(''));
 }
 // la linea colorata: il giro vero più recente del pilota (velocità o pedali)
 function buildLine3D(){
