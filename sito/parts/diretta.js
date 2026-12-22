@@ -62,6 +62,6 @@ function drDraw(){
     '<div class="drg3">' + drKV('Acqua', dn(s.water, 0, '°'), s.overheat ? '#FF453A' : '') + drKV('Olio', dn(s.oil, 0, '°')) + drKV('Danni', (s.dents || []).filter(x => x > 0).length ? (s.dents.filter(x => x > 0).length + " zone") : "nessuno") + drKV('Aria', dn(s.ambient, 0, '°')) + drKV('Asfalto', dn(s.trackTemp, 0, '°')) + drKV('Pioggia', dn((s.rain || 0) * 100, 0, '%')) + '</div>';
   const st2 = RL.stand || [];
   $('#drStand').innerHTML = st2.length ? st2.slice(0, 40).map(r => '<li class="' + (r.me ? 'me' : '') + '"><span class="m">' + r.pos + '</span><span class="nm">' + esc(r.name) + ' <small>' + esc(r.cls || '') + '</small></span><span class="m g">' + (r.pit ? "box" : r.pos === 1 ? '' : r.lapsLeader > 0 ? '+' + r.lapsLeader + ' g' : dv(r.gapLeader) ? '+' + nf(r.gapLeader, 1) : '') + '</span><span class="m l">' + lt(r.last) + '</span></li>').join('') : '<li><span></span><span class="nm">Classifica non ancora arrivata</span></li>';
-  const al = (s.alerts || []).slice(-6).reverse();
-  $('#drAl').innerHTML = al.length ? al.map(a => '<li class="' + esc(a.level || '') + '"><span class="m">' + esc(a.t || '') + '</span>' + esc(a.text || '') + '</li>').join('') : '<li>Nessun messaggio</li>';
+  const al = RL.msgs.slice(-6).reverse();
+  $('#drAl').innerHTML = al.length ? al.map(a => '<li class="' + esc(a.k || '') + '"><span class="m">' + esc(a.t || '') + '</span>' + (a.k === 'radio' ? '<b class="rqi">' + 'Ingegnere' + (a.ok ? ' ✓' : ' …') + '</b> ' : '') + esc(a.tx || '') + '</li>').join('') : '<li>Nessun messaggio</li>';
 }

@@ -8,7 +8,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 
-const VERSION = "4.3";
+const VERSION = "4.4";
 const DAY_BUDGET = 100000; // richieste gratuite al giorno (Durable Objects, piano Free)
 const MAX_GARAGES = 1000; // codici attivi al massimo
 const TRACE_KEEP = 150; // giri con traccia conservati per pilota (oltre ai migliori)
@@ -65,6 +65,9 @@ export class Hub extends DurableObject {
     this.names = new Map(); // pilota -> nome (per non riscriverlo a ogni messaggio)
     this.fails = new Map(); // indirizzo -> { n, t, until } codici sbagliati
     this.made = new Map(); // indirizzo -> { n, t } codici creati
+    this.radioAt = new Map(); // pilota -> ultimo messaggio radio
+    this.radioG = new Map(); // codice -> { n, t } messaggi nell'ultimo minuto
+    this.radioSeq = 0;
     this.usage = { day: dayKey(), n: 0, savedAt: 0, savedN: 0 };
     this.interval = 1000;
     this.hmacKey = null;
@@ -255,7 +258,7 @@ export class Hub extends DurableObject {
       if (p === "/api/garage" && m === "POST") return await this.createGarage(req);
 
       // tutto il resto chiede il codice (percorsi sconosciuti o senza codice non contano come tentativi)
-      if (!/^\/api\/(garage\/open|garage\/code|pilots|pilots\/\d+|pilot\/join|laps|trace|track)$/.test(p)) return fail(404, "Percorso sconosciuto.");
+      if (!/^\/api\/(garage\/open|garage\/code|pilots|pilots\/\d+|pilot\/join|laps|trace|track|radio)$/.test(p)) return fail(404, "Percorso sconosciuto.");
       const code = b.code || url.searchParams.get("c");
       if (!normCode(code)) return fail(401, BAD_CODE);
       const { g, err } = await this.garage(req, code);
@@ -295,6 +298,7 @@ export class Hub extends DurableObject {
         if (!t) return fail(404, "Traccia non disponibile per questo giro.");
         return json({ lap: lapOut(lap), data: t.data });
       }
+      if (p === "/api/radio" && m === "POST") return this.radio(b, g);
       if (p === "/api/track") {
         const t = this.sql.exec("SELECT name, len, data FROM tracks WHERE name=?", String(b.name || "")).toArray()[0];
         if (!t) return fail(404, "Pista non ancora disegnata.");
@@ -304,6 +308,28 @@ export class Hub extends DurableObject {
     } catch (e) {
       return fail(500, "Errore del server: " + (e && e.message ? e.message : e));
     }
+  }
+
+  // radio: chi ha il codice manda un messaggio breve al programma di un pilota, che lo legge a voce
+  radio(b, g) {
+    const pid = +b.p;
+    if (!this.sql.exec("SELECT 1 FROM pilots WHERE id=? AND garage_id=?", pid, g.id).toArray()[0]) return fail(404, "Pilota non trovato.");
+    const text = String(b.text || "").replace(/[<>`\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
+    if (!text) return fail(400, "Scrivi il messaggio.");
+    // al massimo un messaggio ogni 1,5 secondi per pilota e 30 al minuto per codice
+    const now = Date.now(), last = this.radioAt.get(pid) || 0, k = this.radioG.get(g.id);
+    if (now - last < 1500) return fail(429, "Un attimo: un messaggio alla volta.");
+    const fresh = k && now - k.t < 60000;
+    if (fresh && k.n >= 30) return fail(429, "Troppi messaggi: aspetta un minuto.");
+    const agents = this.ctx.getWebSockets("a:" + pid);
+    if (!agents.length) return fail(409, "Il programma del pilota non è acceso.");
+    this.radioAt.set(pid, now);
+    this.radioG.set(g.id, { n: (fresh ? k.n : 0) + 1, t: fresh ? k.t : now });
+    const id = ++this.radioSeq, msg = JSON.stringify({ t: "radio", id, text, lang: b.lang === "en" ? "en" : "it" });
+    for (const ws of agents) { try { ws.send(msg); } catch (_) {} }
+    // chi guarda lo stesso pilota vede il messaggio partire
+    this.broadcast(pid, g.id, { t: "radio", d: pid, id, text, ts: now }, false);
+    return json({ ok: true, id });
   }
 
   async createGarage(req) {
@@ -430,6 +456,11 @@ export class Hub extends DurableObject {
     try { m = JSON.parse(raw); } catch (_) { return; }
     if (att.role !== "agent") return; // chi guarda non invia dati
     const pid = att.pid, gid = att.gid;
+    if (m.t === "radio_ok") {
+      // il programma ha ricevuto il messaggio dell'ingegnere
+      this.broadcast(pid, gid, { t: "radio_ok", d: pid, id: +m.id || 0 }, false);
+      return;
+    }
     if (m.t === "live") {
       // due tipi di messaggio: completo (con lo stato "s") e veloce (solo i campioni "q", quando qualcuno guarda)
       const cur = this.live.get(pid) || {}, full = !!m.s;

@@ -5,6 +5,14 @@
 <script>try{if(localStorage.getItem("lmulab.lang")==="en"){document.documentElement.classList.add("tr");document.documentElement.lang="en"}}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LMU Lab</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="LMU Lab">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="claude:search" content="LMU Lab è una piattaforma di telemetria e ingegneria di gara per Le Mans Ultimate, per telefono, tablet e PC, in italiano e in inglese. Dashboard compatte con delta, classifiche, mappa, telemetria, radio, gomme, danni sulla sagoma dell'auto usata, energia e motore; volante 3D con display, pedali e classifica; mappa 3D delle traiettorie; analisi dei giri con i micro errori di gas e freno; strategia box, squadra e catalogo di circuiti e auto. Grafica nera da muretto box, simile a MoTeC.">
 <style>
 /* VOICE work: a race engineer's timing screen, readable from the seat at a glance, calm and exact
@@ -96,6 +104,9 @@ body.nodata #v-live,body.nodata #v-auto,body.nodata #v-traiettorie,body.nodata #
 .shc a svg{grid-row:1/3;width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .shc a small{color:var(--ink3);font-weight:400;font-size:15px}
 .shc a[aria-current=page]{box-shadow:inset 0 0 0 2px #fff}
+.shc .shi{display:grid;grid-template-columns:32px minmax(0,1fr);gap:1px 14px;align-items:center;padding:14px 16px;border-radius:16px;border:0;background:var(--t2);color:#fff;font:600 18px/1.25 Inter,sans-serif;text-align:left;cursor:pointer;width:100%}
+.shc .shi svg{grid-row:1/3;width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.shc .shi small{color:var(--ink3);font-weight:400;font-size:15px}
 .ib{width:44px;height:44px;border-radius:12px;border:0;background:var(--t2);cursor:pointer;display:grid;place-items:center;color:#fff}
 .ib svg{width:18px;height:18px;fill:currentColor}
 .tl{background:var(--t1);border-radius:18px;padding:clamp(12px,1.05vw,18px);display:flex;flex-direction:column;gap:8px;min-height:0}
@@ -106,6 +117,19 @@ body.nodata #v-live,body.nodata #v-auto,body.nodata #v-traiettorie,body.nodata #
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--t2);cursor:pointer;font-weight:600;font-size:16px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;color:#fff}
 .chip[aria-pressed=true]{background:#fff;color:#000}
+.rqbox{margin:8px 0 12px}
+.rqb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.rqb .chip{background:#163447;color:#BFE6FF}
+.rqb .chip:active{background:#64D2FF;color:#000}
+.rqf{display:flex;gap:8px;margin-top:8px}
+.rqf input{flex:1;min-width:0;min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--t3);background:var(--t2);font-size:17px}
+.rqf input:focus{outline:2px solid #64D2FF;outline-offset:0}
+.rqf .btn{min-height:46px;padding:0 18px;border-radius:12px;border:0;background:#64D2FF;color:#000;font-weight:700;font-size:17px;cursor:pointer}
+.rqbox button:disabled,.rqbox input:disabled{opacity:.45;cursor:default}
+.rqs{margin:8px 0 0;font-size:15px;color:var(--ink2);min-height:1.3em}
+.rqs.ok{color:var(--grn)}.rqs.warn{color:var(--red)}
+.rl .radio{border-left-color:#64D2FF}.rqi{color:#64D2FF;font-weight:700}
+@media (max-width:599px){.rqb{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-4px;padding:0 4px 2px}.rqb::-webkit-scrollbar{display:none}}
 .chip i{width:11px;height:11px;border-radius:3px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button,.btn,.tgl{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--t2);cursor:pointer;font-weight:600;font-size:16px;white-space:nowrap;color:#fff}
@@ -203,6 +227,8 @@ body.nodata #v-live,body.nodata #v-auto,body.nodata #v-traiettorie,body.nodata #
 .db i{position:absolute;top:0;bottom:0;left:50%;width:0}
 .db u{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1px;background:#fff}
 .times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tpred{display:block;margin-top:2px;color:var(--ink2)}
+.trd{display:block;margin-top:4px;font-size:14px;color:var(--ink2)}.trd.up{color:var(--grn)}.trd.dn{color:var(--red)}
 .times>div,.sec,.gp2>div,.tq,.k4 .tl,.kpi,.cread div,.gtx div{min-width:0;overflow:hidden}
 .times b{display:block;font-size:clamp(20px,min(8.2cqi,7.5cqh),64px);margin-top:2px}
 .secs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -253,6 +279,8 @@ body.nodata #v-live,body.nodata #v-auto,body.nodata #v-traiettorie,body.nodata #
 .mk text{font:800 13px Inter,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central}
 .mk.you text{fill:#000}
 .mk.pit{opacity:.3}
+.mgh circle{fill:none;stroke:#BFE6FF;stroke-width:3;stroke-dasharray:5 4}
+.lgh{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px dashed #BFE6FF;box-sizing:border-box;background:none!important}
 .mleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15px;color:var(--ink2)}
 .mleg span{display:inline-flex;align-items:center;gap:6px}
 .mleg i{width:11px;height:11px;border-radius:50%}
@@ -309,11 +337,11 @@ body.nodata #v-live,body.nodata #v-auto,body.nodata #v-traiettorie,body.nodata #
 <div class="dlw"><div class="dlm"><div class="big dl" id="dVal">–</div>
 <div class="db"><i id="dBar"></i><u></u></div></div>
 <div class="dtr" id="dTr" aria-hidden="true"><svg></svg></div>
-<div class="dls"><div class="times"><div><span class="lb2">Giro in corso</span><b class="big" id="tCur">–</b></div><div><span class="lb2">Ultimo</span><b class="big" id="tLast">–</b></div><div><span class="lb2">Migliore</span><b class="big" id="tBest">–</b></div></div>
+<div class="dls"><div class="times"><div><span class="lb2">Giro in corso</span><b class="big" id="tCur">–</b><span class="lb2 tpred" id="tPred"></span></div><div><span class="lb2">Ultimo</span><b class="big" id="tLast">–</b></div><div><span class="lb2">Migliore</span><b class="big" id="tBest">–</b></div></div>
 <div class="secs" id="secs"></div></div></div>
 </article>
 <article class="tl t-ps" aria-label="Posizione"><div class="row sb"><span class="lb">Posizione di classe</span><span class="lb2" id="pCls"></span></div><div class="psr"><div class="bign"><b class="big pp" id="pPos">–</b></div>
-<div class="gp2"><div><span class="lb2">Davanti</span><b class="big" id="pAh">–</b><small id="pAhN"></small></div><div><span class="lb2">Dietro</span><b class="big" id="pBh">–</b><small id="pBhN"></small></div></div></div></article>
+<div class="gp2"><div><span class="lb2">Davanti</span><b class="big" id="pAh">–</b><small id="pAhN"></small><small class="trd" id="pAhT"></small></div><div><span class="lb2">Dietro</span><b class="big" id="pBh">–</b><small id="pBhN"></small><small class="trd" id="pBhT"></small></div></div></div></article>
 <article class="tl t-en" aria-label="Energia"><span class="lb" id="eLbl">Energia virtuale</span><div class="bign"><b class="big ee" id="eBig">–</b><b class="big el" id="eLaps">–</b></div><div class="hbar"><i id="eBar"></i></div><div class="ebx" id="eBox2"></div>
 <div class="gp2"><div><span class="lb2">Consumo al giro</span><b class="big" id="eCons">–</b></div><div><span class="lb2">Soste da fare</span><b class="big" id="eStops">–</b></div></div></article>
 <article class="tl t-dr" aria-label="Guida"><span class="lb">Guida</span><div class="dr2"><div><b class="big gg" id="gG">–</b><span class="lb2">marcia</span></div><div><b class="big ss" id="gS">–</b><span class="lb2">km/h</span></div></div>
@@ -325,7 +353,7 @@ body.nodata #v-live,body.nodata #v-auto,body.nodata #v-traiettorie,body.nodata #
 </div>
 <div class="tab" data-t="classifica">
 <article class="tl full" aria-label="Classifica"><div class="row sb"><div class="chips" id="sChips"></div><span class="lb2" id="sInfo"></span></div>
-<div class="stw"><div class="tscroll"><table class="tb" id="sT"><thead><tr><th>Pos</th><th>Auto</th><th class="r">Distacco</th><th class="r hq">Interv.</th><th class="r hq">Ultimo giro</th><th class="r hq2">Soste</th></tr></thead><tbody></tbody></table></div></div></article>
+<div class="stw"><div class="tscroll"><table class="tb" id="sT"><thead><tr><th>Pos</th><th>Auto</th><th class="r">Distacco</th><th class="r hq">Interv.</th><th class="r hq">Ultimo giro</th><th class="r" title="Quanto guadagna (+) o perde (−) al giro il pilota guardato su questa auto, negli ultimi minuti">Ritmo s/giro</th><th class="r hq2">Soste</th></tr></thead><tbody></tbody></table></div></div></article>
 </div>
 <div class="tab" data-t="mappa">
 <div class="mapg">
@@ -350,7 +378,7 @@ body.nodata #v-live,body.nodata #v-auto,body.nodata #v-traiettorie,body.nodata #
 </div>
 </div>
 <div class="tab" data-t="radio">
-<article class="tl full" aria-label="Radio ingegnere"><div class="row sb"><span class="lb">Messaggi dell'ingegnere</span><button type="button" class="tgl" id="vBtn" aria-pressed="false">Voce</button></div><ol class="rl" id="rL"></ol></article>
+<article class="tl full" aria-label="Radio ingegnere"><div class="row sb"><span class="lb">Messaggi dell'ingegnere</span><button type="button" class="tgl" id="vBtn" aria-pressed="false">Voce</button></div><div class="rqbox" data-rqbox><span class="lb2 rqlb">Parla al pilota</span><div data-rqin></div></div><ol class="rl" id="rL"></ol></article>
 </div>
 <div class="tab" data-t="giri">
 <div class="giri">
@@ -530,6 +558,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class="seg" id="lyCol" role="group" aria-label="Colore della traiettoria"><button type="button" data-c="vel">Velocità</button><button type="button" data-c="ped">Gas e freno</button></div>
 <div id="lyLeg"></div>
 <label class="sw"><input type="checkbox" id="lyNames"><span>Nomi sulle auto</span></label>
+<label class="sw"><input type="checkbox" id="lyGhost"><span>Fantasma del giro migliore</span></label>
 </details>
 <p class="note" style="margin:0">Auto generiche per classe con i nomi veri. La pista la disegna il programma dalle auto in gioco; la linea colorata è l'ultimo giro del pilota.</p>
 </aside>
@@ -845,6 +874,8 @@ a.dr{color:inherit;text-decoration:none}a.dr.sel{box-shadow:inset 0 0 0 2px #fff
 .dral li{padding:8px 10px;border-radius:10px;background:var(--t2);font-size:15px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:baseline}
 .dral li .m{font-size:13px;color:var(--ink3)}
 .dral li.warn{box-shadow:inset 3px 0 0 #FFD60A}
+.dral li.radio{box-shadow:inset 3px 0 0 #64D2FF}
+.drrq{margin-bottom:10px}
 .dral li.crit{box-shadow:inset 3px 0 0 #FF453A}
 #drStand{max-height:420px}
 @media (max-width:1199px){.drw2{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -854,6 +885,7 @@ a.dr{color:inherit;text-decoration:none}a.dr.sel{box-shadow:inset 0 0 0 2px #fff
 <p class="drmsg" id="drMsg">Mi collego al server della squadra…</p>
 <div id="drBody" hidden>
 <div class="drhd" id="drHead"></div>
+<article class="tl rqbox drrq" data-rqbox aria-label="Parla al pilota"><span class="lb rqlb">Parla al pilota</span><div data-rqin></div></article>
 <div class="drw2">
 <article class="tl" aria-label="Tempi"><span class="lb">Tempi</span><div class="drc" id="drTimes"></div></article>
 <article class="tl" aria-label="Guida"><span class="lb">Guida</span><div class="drc" id="drDrive"></div></article>
@@ -885,6 +917,9 @@ a.dr{color:inherit;text-decoration:none}a.dr.sel{box-shadow:inset 0 0 0 2px #fff
 .chan li{margin-bottom:6px;break-inside:avoid}
 @media (max-width:899px){.cog{grid-template-columns:minmax(0,1fr)}}
 .tmbox{gap:10px}
+.inst{display:grid;grid-template-columns:34px minmax(0,1fr);gap:2px 14px;align-items:center;text-align:left;border:0;color:#fff;font:inherit;cursor:pointer;width:100%}
+.inst svg{grid-row:1/3;width:32px;height:32px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.inst b{font-size:19px}.inst small{color:var(--ink3);font-size:15px}
 .tmf{display:grid;gap:10px}
 .tmf input,.tmc input{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--ln);background:#0b0c0e;color:#fff;padding:0 12px;font-size:16px}
 .tmf input:focus,.tmc input:focus{outline:2px solid #fff;outline-offset:1px}
@@ -939,6 +974,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 </article>
 <div style="display:flex;flex-direction:column;gap:10px">
 <article class="tl tmbox" id="tmBox" hidden aria-label="Pilota o ingegnere"></article>
+<button type="button" class="tl inst" data-inst hidden><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M12 6.8v7.4M8.9 11.2l3.1 3.1 3.1-3.1"/></svg><b>Installa l'app</b><small></small></button>
 <article class="tl" aria-label="Stato"><span class="lb">Stato</span><div class="stat"><div><span>Programma per il PC</span><b class="grn">Pronto</b></div><div><span>Server</span><b class="yel" id="srvSt">Da attivare</b></div><div><span>Dati in questa pagina</span><b id="srvData">Nessuno</b></div></div></article>
 <article class="tl" aria-label="Cosa arriva dal gioco"><span class="lb">Cosa arriva dal gioco</span>
 <ul class="chan"><li>Posizione 3D di tutte le auto</li><li>Velocità, marcia, giri motore</li><li>Gas, freno e sterzo</li><li>Gomme: temperature, pressioni, usura</li><li>Freni: temperature e usura</li><li>Danni: 8 zone, ala, sospensioni, aerodinamica</li><li>Carburante ed energia virtuale</li><li>Motore, ibrido ed elettronica</li><li>Tempi, settori, classifica e soste</li><li>Bandiere e meteo</li></ul>
@@ -965,6 +1001,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 <a href="#squadra" data-v="squadra"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.3"/><circle cx="17.2" cy="9.6" r="2.6"/><path d="M2.8 19.5c.3-3.6 2.8-5.6 6.2-5.6s5.9 2 6.2 5.6M15.6 14.4c2.9-.4 5.1 1.2 5.6 4.6"/></svg>Squadra<small>Piloti online, classifica interna, setup</small></a>
 <a href="#circuiti" data-v="circuiti"><svg viewBox="0 0 24 24"><path d="M5.5 18.5c-3-2.4-2-7.3 1.6-7.3h5.2c2.3 0 2.4-3.1.4-3.9-1.8-.8-1.2-3.4.9-3.4h3.3c3.3 0 5.4 3.1 4.4 6.4l-1.8 5.9c-.7 2.1-2.4 3.3-4.6 3.3H8.6c-1.2 0-2.2-.4-3.1-1z"/></svg>Circuiti e auto<small>Tutte le piste e le auto, DLC compresi</small></a>
 <a href="#collega" data-v="collega"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="9" rx="1.5"/><path d="M7 17h5M9.5 13v4"/><rect x="17" y="9" width="4.5" height="11" rx="1.2"/></svg>Pilota e ingegnere<small>Codice pilota, PC collegato e diretta</small></a>
+<button type="button" class="shi" data-inst hidden><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M12 6.8v7.4M8.9 11.2l3.1 3.1 3.1-3.1"/></svg>Installa l'app<small></small></button>
 </div>
 </div>
 <script type="application/json" id="trk-data">/*__TRACKS__*/</script>

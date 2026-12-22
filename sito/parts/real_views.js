@@ -86,6 +86,12 @@ function updPilota(){
   LV.pAhN.textContent = ah ? '#' + ah.num + ' ' + ah.drv + (ah.pit ? ' · ai box' : '') : 'In testa alla classe';
   LV.pBh.textContent = bh ? gapS(c, bh) : '–';
   LV.pBhN.textContent = bh ? '#' + bh.num + ' ' + bh.drv + (bh.pit ? ' · ai box' : '') : 'Nessuno dietro';
+  // distacchi nel tempo: verde se il pilota guadagna, rosso se perde
+  const ta = ah ? RL.trend[ah.id] : null, tb = bh ? RL.trend[bh.id] : null, cl = T => !T || Math.abs(T.lap) < .05 ? 'trd' : T.lap > 0 ? 'trd up' : 'trd dn';
+  LV.pAhT.textContent = ah ? trendTxt(ah.id, true) : ''; LV.pAhT.className = cl(ta);
+  LV.pBhT.textContent = bh ? trendTxt(bh.id, false) : ''; LV.pBhT.className = cl(tb);
+  // giro previsto: il migliore più il delta di adesso
+  LV.tPred.textContent = delta != null && s.best > 0 ? "previsto" + ' ' + lt(s.best + delta) : '';
   // energia o carburante, dalla strategia del programma
   const E = energyNow(s), S = E.S;
   LV.eLbl.textContent = E.ve ? 'Energia virtuale' : 'Carburante';
@@ -113,7 +119,8 @@ function updStand(){
   LV.sBody.innerHTML = list.map((c, k) => {
     const C = CLS[c.cls], st = c.pit ? 'Ai box' : '';
     const gap = k === 0 ? 'In testa' : gapStr(list[0], c), iv = k === 0 ? '' : gapStr(list[k - 1], c);
-    return '<tr class="' + (c.you ? 'you' : c.team ? 'tmc' : '') + '"><td class="m">' + (k + 1) + '</td><td class="ca"><div class="cn"><span class="cdot" style="background:' + C.col + '"></span><b>#' + esc(c.num) + '</b> ' + esc(c.drv) + '</div><small>' + esc(c.model) + '</small></td><td class="m r">' + (st ? '<span class="pitb">' + st + '</span>' : gap) + '</td><td class="m r hq">' + iv + '</td><td class="m r hq">' + lt(c.last) + '</td><td class="m r hq2">' + (c.stops || 0) + '</td></tr>';
+    const T = RL.trend[c.id], rt = c.you ? '<span class="k">' + "pilota" + '</span>' : T ? '<span class="' + (Math.abs(T.lap) < .05 ? '' : T.lap > 0 ? 'grn' : 'red') + '">' + (T.lap > 0 ? '+' : '−') + nf(Math.abs(T.lap), 2) + '</span>' : '–';
+    return '<tr class="' + (c.you ? 'you' : c.team ? 'tmc' : '') + '"><td class="m">' + (k + 1) + '</td><td class="ca"><div class="cn"><span class="cdot" style="background:' + C.col + '"></span><b>#' + esc(c.num) + '</b> ' + esc(c.drv) + '</div><small>' + esc(c.model) + '</small></td><td class="m r">' + (st ? '<span class="pitb">' + st + '</span>' : gap) + '</td><td class="m r hq">' + iv + '</td><td class="m r hq">' + lt(c.last) + '</td><td class="m r">' + rt + '</td><td class="m r hq2">' + (c.stops || 0) + '</td></tr>';
   }).join('');
 }
 function moveMap(){
@@ -127,6 +134,7 @@ function moveMap(){
     g.classList.toggle('pit', !!c.pit);
   }
   if (MP.sec) MP.sec.forEach((p, k) => p.classList.toggle('y', !!(R.flag && (R.flag.all || R.flag.s === k))));
+  ghostMap();
 }
 function updMapSide(){
   const c = R.you, T = R.T, N = T.N, s = R.s, ord = order(), fl = flagOf();
@@ -173,7 +181,7 @@ function drawG(){
   x.fillStyle = '#fff'; x.beginPath(); x.arc(p[0], p[1], 9, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 3; x.stroke();
 }
 function renderRadio(){
-  LV.rL.innerHTML = RL.msgs.slice(-14).reverse().map(m => '<li class="' + m.k + '"><span class="m">' + esc(m.t || '') + '</span><p>' + esc(m.tx) + '</p></li>').join('') || '<li class="info"><span class="m">–</span><p>Nessun messaggio.</p></li>';
+  LV.rL.innerHTML = RL.msgs.slice(-14).reverse().map(m => '<li class="' + m.k + '"><span class="m">' + esc(m.t || '') + '</span><p>' + (m.k === 'radio' ? '<b class="rqi">' + 'Ingegnere' + (m.ok ? ' ✓' : ' …') + '</b> ' : '') + esc(m.tx) + '</p></li>').join('') || '<li class="info"><span class="m">–</span><p>Nessun messaggio.</p></li>';
 }
 function renderLaps(){
   const c = R.you, s = R.s, ve = veCar(s), all = sesLaps(), h = all.slice(-40).reverse(), cl = all.filter(cleanLap);

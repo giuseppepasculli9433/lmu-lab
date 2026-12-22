@@ -129,6 +129,13 @@ func (e *Engineer) say(key, text, level string, cooldown float64) {
 	}
 }
 
+// Radio: un messaggio dell'ingegnere, tra i messaggi della radio (livello "radio")
+func (e *Engineer) Radio(text string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.say("radio:"+strconv.Itoa(e.seq+1), text, "radio", 0)
+}
+
 func (e *Engineer) Update(f *Frame) {
 	e.mu.Lock()
 	defer e.mu.Unlock()

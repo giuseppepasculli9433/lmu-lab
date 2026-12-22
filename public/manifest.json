@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "LMU Lab",
+  "short_name": "LMU Lab",
+  "description": "Telemetria e ingegneria di gara per Le Mans Ultimate: diretta dei piloti, radio, mappa 3D e analisi.",
+  "lang": "it",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["sports", "utilities"],
+  "icons": [
+    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Diretta dei piloti", "short_name": "Diretta", "url": "/#diretta", "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"}]},
+    {"name": "Pilota e ingegnere", "short_name": "Codice", "url": "/#collega", "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"}]}
+  ]
+}

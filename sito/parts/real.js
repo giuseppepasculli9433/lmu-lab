@@ -6,7 +6,7 @@ const RL = {pid: 0, manual: false, ws: null, got: false, wait: 1000, timer: 0, o
   s: null, sAt: 0, stand: [], c: [], cAt: 0, delay: 1250, delayT: 1250, ms: 1000, off: null, ow: [], lastStamp: 0, need: [], paused: false, drT: 0,
   track: '', trackWant: '', trackBusy: false, trackMiss: 0,
   laps: [], lapsFor: '', lapsBusy: false, lapsAgain: false, prof: {}, profBusy: {},
-  msgs: [], seenAl: new Set(), yq: [], yi: 0, dq: [], g: [], gm: {lat: 0, brk: 0, lap: -1}, trT: 0, gN: 0, latC: 0, lonC: 0,
+  msgs: [], seenAl: new Set(), yq: [], yi: 0, dq: [], g: [], gm: {lat: 0, brk: 0, lap: -1}, trT: 0, gN: 0, latC: 0, lonC: 0, gh: [], trend: {}, lapStarts: [], lapStarts: [],
   ps: {speed: 0, gear: 0, thr: 0, brk: 0, steer: 0, rpm: 0, delta: NaN, lat: 0, lon: 0, d: 0}, rid: 0};
 let R = null;
 const DATA_VIEWS = ['live', 'auto', 'traiettorie', 'volante', 'analisi'];
@@ -45,7 +45,7 @@ D.addEventListener('visibilitychange', () => {
 });
 function rlStop(){ rlClose(); RL.pid = 0; RL.manual = false; rlReset(); rlPaint(); if (view === 'diretta') drOpen(); }
 function rlReset(){
-  Object.assign(RL, {s: null, stand: [], c: [], online: false, got: false, yq: [], yi: 0, dq: [], g: [], msgs: [], seenAl: new Set(), laps: [], lapsFor: '', prof: {}, trT: 0, wait: 1000, off: null, ow: [], lastStamp: 0, need: [], delayT: 1250});
+  Object.assign(RL, {gh: [], trend: {}, lapStarts: [], s: null, stand: [], c: [], online: false, got: false, yq: [], yi: 0, dq: [], g: [], msgs: [], seenAl: new Set(), laps: [], lapsFor: '', prof: {}, trT: 0, wait: 1000, off: null, ow: [], lastStamp: 0, need: [], delayT: 1250});
   RL.gm = {lat: 0, brk: 0, lap: -1};
   R = null; RL.rid++;
   TRC.v.fill(0); TRC.th.fill(0); TRC.br.fill(0); TRC.st.fill(0);
@@ -71,13 +71,14 @@ function rlConnect(){
 function rlMsg(m){
   if (m.t === 'hello'){ RL.got = true; RL.wait = 1000; RL.online = m.online; if (m.stand) RL.stand = m.stand; if (m.s) rlLive(m.s, null, m.c, m.ms); else rlPaint(); }
   else if (m.t === 'live' && m.d === RL.pid){
-    RL.online = true; if (m.stand) RL.stand = m.stand;
+    RL.online = true; if (m.stand){ RL.stand = m.stand; rlTrends(); }
     // messaggio completo (con lo stato) o veloce (solo i campioni, 4 al secondo quando qualcuno guarda)
     if (m.s) rlLive(m.s, m.q, m.c, m.ms); else rlFast(m.q, m.ms);
   }
   else if (m.t === 'agent' && m.d === RL.pid){ RL.online = m.on; if (!m.on){ RL.s = null; R = null; } rlPaint(); }
   else if (m.t === 'track' && m.d === RL.pid){ RL.trackMiss = 0; if (RL.s && m.name === RL.s.track && !TC['g:' + m.name]) rlTrack(m.name); }
   else if (m.t === 'lap' && m.d === RL.pid) rlLaps();
+  else if ((m.t === 'radio' || m.t === 'radio_ok') && m.d === RL.pid) rqMsg(m);
   if (view === 'diretta' && (m.t !== 'live' || Date.now() - RL.drT > 300)){ RL.drT = Date.now(); drDraw(); }
 }
 // un messaggio dal programma: sessione, campioni del pilota, posizione delle auto
@@ -85,14 +86,27 @@ function rlLive(s, q, c, ms){
   const prev = RL.s, now = performance.now();
   RL.s = s; RL.sAt = now;
   if (!s || !s.connected){ R = null; rlPaint(); return; }
+  if (prev && (prev.track !== s.track || prev.session !== s.session)){ RL.gh = []; RL.trend = {}; RL.lapStarts = []; }
   if (prev && prev.track !== s.track){ RL.prof = {}; RL.laps = []; RL.lapsFor = ''; RL.yq = []; RL.dq = []; RL.off = null; }
   const st = rlSamples(q, ms, now);
+  // inizio del giro in tempo di gioco: ultimo campione meno il tempo nel giro
+  if (q && q.length && s.timeIntoLap > .5) lapStartAdd(q[q.length - 1][0] - s.timeIntoLap);
   // le posizioni delle auto sono prese insieme all'ultimo campione
   if (c){ RL.c = c; RL.cAt = now; RL.cStamp = st || now - 60; }
   if (s.alerts) for (const a of s.alerts){
     if (RL.seenAl.has(a.id)) continue;
-    RL.seenAl.add(a.id); RL.msgs.push({t: a.t, k: a.level === 'crit' || a.level === 'warn' ? 'warn' : 'info', tx: a.text}); if (RL.msgs.length > 40) RL.msgs.shift();
-    UI.radioDirty = true; if (prev) speak(a.text);
+    RL.seenAl.add(a.id);
+    if (a.level === 'radio'){
+      // un messaggio dell'ingegnere già in lista (partito da qui o da un altro telefono): solo la conferma
+      const x = RL.msgs.find(q => q.k === 'radio' && q.tx === a.text && Date.now() - q.at < 120000);
+      if (x){ x.ok = true; UI.radioDirty = true; continue; }
+      RL.msgs.push({t: a.t, k: 'radio', tx: a.text, ok: true, at: Date.now()});
+    } else {
+      RL.msgs.push({t: a.t, k: a.level === 'crit' || a.level === 'warn' ? 'warn' : 'info', tx: a.text});
+      if (prev){ speak(a.text); if (a.level === 'crit' && navigator.vibrate) try { navigator.vibrate([220, 120, 220]); } catch (e) {} }
+    }
+    if (RL.msgs.length > 40) RL.msgs.shift();
+    UI.radioDirty = true;
   }
   if (RL.track !== s.track || !TC['g:' + s.track]) rlTrack(s.track);
   if (RL.lapsFor !== RL.pid + '|' + s.track + '|' + s.lapsCount) rlLaps();
@@ -125,8 +139,11 @@ function rlSamples(q, ms, now){
 function rlSample(x, t){
   const yq = RL.yq, lastT = yq.length ? yq[yq.length - 1].t : -1e9;
   if (t <= lastT) t = lastT + 1;
-  const d = nn(x[1]), dl = nn(x[8]);
-  yq.push({t, d, v: nn(x[2]), th: nn(x[3]), br: nn(x[4]), st: nn(x[5]), g: x[6] || 0, rpm: nn(x[7]), dl, la: nn(x[9]), lo: nn(x[10])});
+  const d = nn(x[1]), dl = nn(x[8]), gt = nn(x[0]), pv = yq[yq.length - 1];
+  // passaggio sul traguardo tra due campioni: lì comincia il giro
+  const L = R ? R.T.L : RL.s && RL.s.trackLen || 0;
+  if (pv && L && pv.d > L * .7 && d < L * .3 && gt > pv.gt){ const a = L - pv.d, f = a / Math.max(1, a + d); lapStartAdd(pv.gt + (gt - pv.gt) * f); }
+  yq.push({t, gt, d, v: nn(x[2]), th: nn(x[3]), br: nn(x[4]), st: nn(x[5]), g: x[6] || 0, rpm: nn(x[7]), dl, la: nn(x[9]), lo: nn(x[10])});
   while (yq.length > 2 && yq[0].t < t - 30000) yq.shift();
   // verso delle forze g: in curva verso dove si sterza, in frenata negativo
   const st = nn(x[5]), la = nn(x[9]), lo = nn(x[10]), th = nn(x[3]), br = nn(x[4]);
@@ -151,7 +168,7 @@ function smpAt(t){
   const f = (t - a.t) / Math.max(1, b.t - a.t), L = R ? R.T.L : 1e9;
   let dd = b.d - a.d; if (dd < -L / 2) dd += L; if (dd > L / 2) dd -= L;
   const m = (x, y) => x !== x || y !== y ? (f < .5 ? x : y) : x + (y - x) * f;
-  return {t, d: a.d + dd * f, v: m(a.v, b.v), th: m(a.th, b.th), br: m(a.br, b.br), st: m(a.st, b.st), g: f < .5 ? a.g : b.g, rpm: m(a.rpm, b.rpm), dl: m(a.dl, b.dl), la: m(a.la, b.la), lo: m(a.lo, b.lo)};
+  return {t, gt: m(a.gt, b.gt), d: a.d + dd * f, v: m(a.v, b.v), th: m(a.th, b.th), br: m(a.br, b.br), st: m(a.st, b.st), g: f < .5 ? a.g : b.g, rpm: m(a.rpm, b.rpm), dl: m(a.dl, b.dl), la: m(a.la, b.la), lo: m(a.lo, b.lo)};
 }
 // ---------- pista: dal disegno del programma (un punto ogni 10 m) alla pista del sito ----------
 function trackFromPts(name, len, step, p){
@@ -367,8 +384,45 @@ function rlTick(dt){
     if (x != null){ c.x = x; c.z = z; }
   }
 }
+// ---------- distacchi nel tempo: chi si avvicina e chi si allontana ----------
+// A ogni classifica (ogni 5 secondi) si segna il distacco dal primo di tutte le auto. Per ogni auto nello stesso giro
+// del pilota guardato si calcola, sugli ultimi 8 minuti, quanto cambia il distacco tra loro: secondi al giro.
+function rlTrends(){
+  const st = RL.stand, s = RL.s; if (!st.length || !s) return;
+  const t = Date.now() / 1000, H = RL.gh, snap = {t, m: {}};
+  for (const r of st) if (r.gapLeader != null && r.gapLeader === r.gapLeader) snap.m[r.id] = [r.gapLeader, r.lapsLeader || 0];
+  H.push(snap); while (H.length && H[0].t < t - 900) H.shift();
+  const me = st.find(r => r.me), lapT = s.best > 0 ? s.best : s.last > 0 ? s.last : 0, out = {};
+  if (me && lapT) for (const r of st){
+    if (r.me) continue;
+    const use = [];
+    for (const h of H){ const a = h.m[me.id], b = h.m[r.id]; if (a && b && a[1] === b[1] && h.t >= t - 480) use.push([h.t, b[0] - a[0]]); }
+    const n = use.length; if (n < 8 || use[n - 1][0] - use[0][0] < 100) continue;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0; const t0 = use[0][0];
+    for (const [x0, y] of use){ const x = x0 - t0; sx += x; sy += y; sxx += x * x; sxy += x * y; }
+    const den = n * sxx - sx * sx; if (!(den > 0)) continue;
+    // g: distacco dell'altra auto meno quello del pilota (negativo = è davanti); lap: quanto ne guadagna il pilota a ogni giro
+    out[r.id] = {g: use[n - 1][1], lap: (n * sxy - sx * sy) / den * lapT};
+  }
+  RL.trend = out;
+}
+// una riga per la tabella e per "davanti / dietro"
+function trendTxt(id, ahead){
+  const T = RL.trend[id]; if (!T) return '';
+  const r = T.lap, left = RL.s && RL.s.strategy ? RL.s.strategy.lapsToGo : 0;
+  if (Math.abs(r) < .05) return 'Distacco stabile';
+  if (ahead){
+    if (r < 0) return 'Perdi' + ' ' + nf(-r, 2) + ' ' + 's al giro';
+    const n = Math.ceil(-T.g / r);
+    return 'Recuperi' + ' ' + nf(r, 2) + ' ' + 's al giro' + (left > 0 && n > left ? ' · ' + 'non basta il tempo' : n <= 99 ? ' · ' + 'lo prendi in ~' + giri(n) : '');
+  }
+  if (r > 0) return 'Guadagni' + ' ' + nf(r, 2) + ' ' + 's al giro';
+  const n = Math.ceil(T.g / -r);
+  return 'Ti recupera' + ' ' + nf(-r, 2) + ' ' + 's al giro' + (left > 0 && n > left ? '' : n <= 99 ? ' · ' + 'ti prende in ~' + giri(n) : '');
+}
 // pagine senza dati: un invito a collegarsi al posto dei numeri
 function rlPaint(){
+  rqPaint();
   const nd = $('#noData'); if (!nd) return;
   const need = DATA_VIEWS.includes(view), on = !!R;
   D.body.classList.toggle('nodata', need && !on);

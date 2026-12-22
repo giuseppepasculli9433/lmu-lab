@@ -23,7 +23,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const version = "2.4"
+const version = "2.5"
 
 var (
 	eng       *Engineer
@@ -180,6 +180,21 @@ func routes() http.Handler {
 		}
 		writeJSON(w, TeamInfo())
 	})
+	// voce della radio sul PC: si legge da qualsiasi pagina, si cambia solo dal PC
+	mux.HandleFunc("/api/voice", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			if !localReq(r) {
+				http.Error(w, "solo dal PC dove gira il programma", http.StatusForbidden)
+				return
+			}
+			var b struct {
+				On bool `json:"on"`
+			}
+			json.NewDecoder(io.LimitReader(r.Body, 256)).Decode(&b)
+			setVoice(b.On)
+		}
+		writeJSON(w, map[string]bool{"on": voiceOn()})
+	})
 	mux.HandleFunc("/api/laps", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, eng.LapsOut()) })
 	mux.HandleFunc("/api/traces", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, eng.TracesOut()) })
 	mux.HandleFunc("/api/info", func(w http.ResponseWriter, r *http.Request) {
@@ -303,6 +318,7 @@ func main() {
 		}
 	} else {
 		loadTeam()
+		loadVoice()
 	}
 	var src Source
 	if *demo {

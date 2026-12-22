@@ -89,6 +89,9 @@ section.show{display:grid;gap:10px;align-content:start}
 .msg{display:flex;gap:8px;font-size:13px;padding:7px 9px;border-radius:8px;background:var(--panel2);border-left:3px solid var(--blue)}
 .msg time{color:var(--dim);font-family:var(--mono);font-size:11px;padding-top:2px}
 .msg.warn{border-color:var(--warn)}.msg.crit{border-color:var(--crit);background:#2a1214}.msg.ok{border-color:var(--ok)}
+.msg.radio{border-color:#64D2FF;background:#0f2230}.msg.radio span::before{content:"📻 ";}
+.vsw{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;color:var(--mut,#9aa1ab);cursor:pointer}
+.vsw input{width:18px;height:18px;accent-color:#64D2FF}
 /* tables */
 .tbl{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono);font-variant-numeric:tabular-nums}
 .tbl th{position:sticky;top:0;background:var(--panel);color:var(--dim);font-weight:600;text-align:right;padding:6px 5px;border-bottom:1px solid var(--line);font-family:system-ui;font-size:10px;text-transform:uppercase;letter-spacing:.05em}
@@ -222,6 +225,7 @@ canvas{width:100%;display:block}
     </div>
     <div class="card">
       <h3>Radio ingegnere</h3>
+      <label class="vsw" id="pcVoiceL" hidden><input type="checkbox" id="pcVoice"> Leggi a voce sul PC i messaggi dell'ingegnere (anche durante la gara)</label>
       <div class="radio" id="radio"><div class="muted">Nessun messaggio.</div></div>
     </div>
   </section>
@@ -358,6 +362,14 @@ function speak(txt, urgent){
   if (urgent) speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
+// voce della radio sul PC: la casella si vede e si usa solo sul PC del pilota
+(async () => {
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  try { const v = await (await fetch('/api/voice', {cache: 'no-store'})).json(); $('pcVoice').checked = !!v.on; } catch(e) { return; }
+  if (!local) return;
+  $('pcVoiceL').hidden = false;
+  $('pcVoice').onchange = async () => { try { const r = await fetch('/api/voice', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({on: $('pcVoice').checked})}); $('pcVoice').checked = !!(await r.json()).on; } catch(e) {} };
+})();
 $('voiceBtn').onclick = () => {
   voice = !voice; $('voiceBtn').classList.toggle('on', voice); $('voiceBtn').textContent = voice ? '🔊 Voce' : '🔈 Voce';
   if (voice) speak('Radio attiva. Ti ascolto.');
@@ -487,11 +499,13 @@ function renderStrat(d){
     `<tr><td class="left">Fine stint</td>${[0,1,2,3].map(i => `<td style="color:${we ? wcol(we[i]) : ''}">${we ? Math.max(0, we[i]).toFixed(0) + '%' : '-'}</td>`).join('')}</tr>`;
 }
 
+const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 function renderRadio(al){
   if (!al.length) return;
-  $('radio').innerHTML = al.slice().reverse().map(a => `<div class="msg ${a.level}"><time>${a.t}</time><span>${a.text}</span></div>`).join('');
+  $('radio').innerHTML = al.slice().reverse().map(a => `<div class="msg ${escH(a.level)}"><time>${escH(a.t)}</time><span>${escH(a.text)}</span></div>`).join('');
   const fresh = al.filter(a => a.id > lastAlert);
-  if (lastAlert && fresh.length) fresh.forEach(a => speak(a.text, a.level === 'crit'));
+  // i messaggi dell'ingegnere li legge già il PC: qui solo gli avvisi del programma
+  if (lastAlert && fresh.length) fresh.forEach(a => { if (a.level !== 'radio') speak(a.text, a.level === 'crit'); });
   lastAlert = Math.max(lastAlert, ...al.map(a => a.id));
 }
 

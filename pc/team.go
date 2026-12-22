@@ -475,6 +475,9 @@ func teamSession(c *wsConn, cfg *TeamCfg, stop chan struct{}, outbox *[]teamLap)
 		T      string `json:"t"`
 		MS     int    `json:"ms"`
 		UID    string `json:"uid"`
+		ID     int    `json:"id"`
+		Text   string `json:"text"`
+		Lang   string `json:"lang"`
 		Driver struct {
 			Name string `json:"name"`
 		} `json:"driver"`
@@ -555,6 +558,13 @@ func teamSession(c *wsConn, cfg *TeamCfg, stop chan struct{}, outbox *[]teamLap)
 				setTeamState("Collegato all'ingegnere come "+name, true)
 				if !resend() {
 					return 0, true
+				}
+			case "radio":
+				// messaggio dell'ingegnere: sullo schermo, a voce, e conferma che è arrivato
+				if t := radioIn(m.Text, m.Lang); t != "" {
+					if !send(map[string]any{"t": "radio_ok", "id": m.ID}) {
+						return 0, true
+					}
 				}
 			case "rate":
 				if m.MS > 0 {
