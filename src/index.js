@@ -46,13 +46,9 @@ const cleanName = (s) => String(s || "").replace(/[\u0000-\u001f\u007f<>`]/g, ""
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
 const normLogin = (s) => String(s || "").trim().toLowerCase();
 const okLogin = (s) => /^[a-z0-9][a-z0-9._-]{2,23}$/.test(s);
-// password: almeno 8 caratteri, senza il nome utente dentro e non tra le più usate
-const COMMON = new Set(["password", "password1", "password123", "12345678", "123456789", "1234567890", "87654321", "qwertyui", "qwerty123",
-  "abcd1234", "abcdefgh", "iloveyou", "11111111", "00000000", "passw0rd", "lemans24", "lemansultimate", "letmein1", "welcome1", "admin123", "ciaociao", "forzainter",
-  "forzamilan", "forzajuve", "napoli10", "juventus", "ferrari1", "porsche1"]);
-const okPass = (p, login) => typeof p === "string" && p.length >= 8 && p.length <= 128 && !(login && p.toLowerCase().includes(login)) &&
-  !COMMON.has(p.toLowerCase()) && !/^(.)\1+$/.test(p);
-const PASS_RULE = "Password: almeno 8 caratteri, senza il nome utente dentro e non troppo semplice.";
+// password: almeno 8 caratteri, il resto lo sceglie la persona
+const okPass = (p) => typeof p === "string" && p.length >= 8 && p.length <= 128;
+const PASS_RULE = "La password deve avere almeno 8 caratteri.";
 
 // confronto a tempo costante (niente indizi da quanto ci mette)
 function same(a, b) {

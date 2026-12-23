@@ -11,7 +11,7 @@ const TM_ERR = {
   "Link non valido o scaduto: chiedi un link nuovo all'amministratore.": "Link non valido o scaduto: chiedi un link nuovo all'amministratore.",
   "Solo l'amministratore.": "Solo l'amministratore.",
   'Pilota non trovato.': 'Pilota non trovato.',
-  'Password: almeno 8 caratteri, senza il nome utente dentro e non troppo semplice.': 'Password: almeno 8 caratteri, senza il nome utente dentro e non troppo semplice.',
+  'La password deve avere almeno 8 caratteri.': 'La password deve avere almeno 8 caratteri.',
   "Il tuo account è bloccato: chiedi all'amministratore.": "Il tuo account è bloccato: chiedi all'amministratore.",
   "L'account non è ancora attivo: apri il link che ti ha mandato l'amministratore.": "L'account non è ancora attivo: apri il link che ti ha mandato l'amministratore.",
   'Scrivi il tuo nome.': 'Scrivi il tuo nome.',
@@ -132,7 +132,7 @@ function tmDraw(){
       '<label class="fl">Password attuale<input type="password" name="old" required autocomplete="current-password" maxlength="128"></label>' +
       '<label class="fl">Nuova password<input type="password" name="pass" required minlength="8" maxlength="128" autocomplete="new-password"></label>' +
       '<label class="fl">Ripeti la nuova password<input type="password" name="pass2" required minlength="8" maxlength="128" autocomplete="new-password"></label>' +
-      '<p class="note" style="margin:0">' + 'Almeno 8 caratteri, senza il nome utente dentro.' + '</p>' +
+      '<p class="note" style="margin:0">' + 'Almeno 8 caratteri.' + '</p>' +
       '<button class="btn pri" type="submit">Cambia la password</button></form></details>' +
       '<p class="note" style="margin:0"><button type="button" class="lnk" id="tmOthers">Esci dagli altri dispositivi</button> · ' + 'Il telefono o il PC perso non entrano più.' + '</p>';
   }
@@ -202,7 +202,7 @@ function authPaint(){
   const msg = '<p class="aum bad" role="alert"' + (AU.msg ? '' : ' hidden') + '>' + esc(AU.msg) + '</p>';
   const pw2 = '<label class="fl">Password<input type="password" name="pass" required minlength="8" maxlength="128" autocomplete="new-password"></label>' +
     '<label class="fl">Ripeti la password<input type="password" name="pass2" required minlength="8" maxlength="128" autocomplete="new-password"></label>' +
-    '<p class="note" style="margin:0">' + 'Almeno 8 caratteri, senza il nome utente dentro.' + '</p>';
+    '<p class="note" style="margin:0">' + 'Almeno 8 caratteri.' + '</p>';
   let h = auLogo();
   if (AU.mode === 'invite' && AU.inv){
     const i = AU.inv;

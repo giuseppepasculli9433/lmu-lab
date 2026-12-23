@@ -46,7 +46,7 @@ e la modifica viene pubblicata. Così nessun altro può diventare amministratore
 
 ### Sicurezza
 
-- Password salvate solo come impronta PBKDF2-SHA256 con sale; minimo 8 caratteri, senza il nome utente dentro.
+- Password salvate solo come impronta PBKDF2-SHA256 con sale; almeno 8 caratteri, il resto lo sceglie ognuno.
 - Accesso dal sito con un cookie HttpOnly (60 giorni dall'ultimo uso), richieste e diretta accettate solo dal sito stesso.
 - Dopo 5 password sbagliate l'utente resta chiuso 5 minuti; anche per indirizzo e per i link d'invito ci sono limiti.
 - Registro degli accessi (riusciti e no, dispositivo, paese) per 180 giorni, con esportazione in Excel insieme a account, sessioni e giri.

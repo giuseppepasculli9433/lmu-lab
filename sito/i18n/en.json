@@ -1219,5 +1219,7 @@
 "visto": "seen",
 "sessioni": "sessions",
 "righe": "rows",
-"Admin": "Admin"
+"Admin": "Admin",
+"La password deve avere almeno 8 caratteri.": "The password must be at least 8 characters.",
+"Almeno 8 caratteri.": "At least 8 characters."
 }
