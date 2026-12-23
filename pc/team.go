@@ -1,8 +1,8 @@
 package main
 
-// Collegamento all'ingegnere: il programma manda la diretta e i giri al sito di LMU Lab.
-// Il codice "LMU1-..." lo dà il sito (Collega il PC): dentro ci sono l'indirizzo del server,
-// la chiave di questo PC e il nome del pilota. Si incolla una volta sola e resta salvato.
+// Collegamento a LMU Lab: il programma manda la diretta e i giri al sito.
+// Il pilota entra una volta sola con il suo nome utente e la sua password: il sito risponde con un
+// gettone solo per questo PC, che resta salvato al posto della password (la password non si salva mai).
 
 import (
 	"bytes"
@@ -39,7 +39,9 @@ func proposedServers() []string {
 
 type TeamCfg struct {
 	Server string `json:"s"`
-	Key    string `json:"k"`
+	Token  string `json:"t,omitempty"` // accesso di questo PC (programma 2.6 e successivi)
+	User   string `json:"u,omitempty"`
+	Key    string `json:"k,omitempty"` // vecchio collegamento con il codice dell'ingegnere (2.5 e precedenti)
 	Name   string `json:"n"`
 }
 
@@ -200,7 +202,7 @@ type teamLap struct {
 var (
 	teamMu    sync.Mutex
 	teamCfg   *TeamCfg
-	teamState = "Non collegato all'ingegnere"
+	teamState = "Non collegato a LMU Lab"
 	teamLive  bool
 	teamStop  chan struct{}
 	lapQueue  = make(chan teamLap, 512)
@@ -214,7 +216,7 @@ func setTeamState(s string, live bool) {
 	teamState, teamLive = s, live
 	teamMu.Unlock()
 	if changed {
-		fmt.Println("  Ingegnere:", s)
+		fmt.Println("  LMU Lab:", s)
 	}
 }
 
@@ -224,7 +226,8 @@ func TeamInfo() map[string]any {
 	defer teamMu.Unlock()
 	out := map[string]any{"on": teamCfg != nil, "state": teamState, "live": teamLive, "defaultServer": proposedServers()[0]}
 	if teamCfg != nil {
-		out["name"], out["server"] = teamCfg.Name, teamCfg.Server
+		out["name"], out["server"], out["user"] = teamCfg.Name, teamCfg.Server, teamCfg.User
+		out["old"] = teamCfg.Token == "" // collegato ancora con il vecchio codice
 	}
 	return out
 }
@@ -246,7 +249,18 @@ func serverURL(raw string) (string, error) {
 
 var errNoServer = errors.New("sito non raggiungibile: controlla la connessione a internet")
 
-// nome proposto prima di entrare in pista (poi il server usa quello del gioco)
+// nome del PC, per il registro degli accessi dell'amministratore
+func pcName() string {
+	if h, err := os.Hostname(); err == nil && h != "" {
+		if len(h) > 32 {
+			h = h[:32]
+		}
+		return h
+	}
+	return pcUser()
+}
+
+// nome dell'utente di Windows (se il PC non ha un nome)
 func pcUser() string {
 	u := os.Getenv("USERNAME")
 	if u == "" {
@@ -261,17 +275,12 @@ func pcUser() string {
 	return u
 }
 
-// TeamJoin collega il PC con il codice dell'ingegnere (es. K7M-42X).
+// TeamLogin collega il PC con il nome utente e la password del pilota.
 // Senza indirizzo scritto a mano prova i siti proposti, uno dopo l'altro.
-func TeamJoin(server, code string) error {
-	c := strings.ToUpper(strings.Map(func(r rune) rune {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
-			return r
-		}
-		return -1
-	}, code))
-	if len(c) != 6 {
-		return errors.New("il codice ha 6 caratteri, per esempio K7M-42X: chiedilo all'ingegnere")
+func TeamLogin(server, user, pass string) error {
+	user = strings.ToLower(strings.TrimSpace(user))
+	if user == "" || pass == "" {
+		return errors.New("scrivi il tuo nome utente e la password")
 	}
 	list := []string{server}
 	if strings.TrimSpace(server) == "" {
@@ -289,26 +298,36 @@ func TeamJoin(server, code string) error {
 		if srv, err = serverURL(s); err != nil {
 			return err
 		}
-		body := map[string]string{"code": c, "name": pcUser()}
-		if old.Server == srv {
-			body["prev"] = old.Key // stesso PC: tiene il suo posto
+		body := map[string]string{"user": user, "pass": pass, "dev": pcName()}
+		if old.Server == srv && old.Key != "" {
+			body["prev"] = old.Key // stesso PC collegato con il vecchio codice: i suoi giri passano all'account
 		}
 		var r struct {
-			Key  string `json:"key"`
-			Name string `json:"name"`
+			Token string `json:"token"`
+			Name  string `json:"name"`
+			Login string `json:"login"`
 		}
-		if err = postJSON(srv+"/api/pilot/join", body, &r); err == errNoServer {
+		if err = postJSON(srv+"/api/pc/login", body, &r); err == errNoServer {
 			continue
 		}
 		if err != nil {
 			return err
 		}
-		if r.Key == "" {
+		if r.Token == "" {
 			return errors.New("risposta strana dal sito: controlla l'indirizzo")
 		}
-		return saveTeam(&TeamCfg{Server: srv, Key: r.Key, Name: r.Name})
+		if old.Token != "" && old.Server == srv {
+			go teamLogout(srv, old.Token)
+		}
+		return saveTeam(&TeamCfg{Server: srv, Token: r.Token, User: r.Login, Name: r.Name})
 	}
 	return err
+}
+
+// teamLogout toglie dal sito l'accesso di questo PC (quando si scollega)
+func teamLogout(srv, tok string) {
+	var r struct{}
+	postJSON(srv+"/api/pc/logout", map[string]string{"token": tok}, &r)
 }
 
 func postJSON(addr string, in, out any) error {
@@ -346,7 +365,7 @@ func loadTeam() {
 		return
 	}
 	var c TeamCfg
-	if json.Unmarshal(b, &c) != nil || c.Key == "" {
+	if json.Unmarshal(b, &c) != nil || (c.Key == "" && c.Token == "") {
 		return
 	}
 	if _, err := serverURL(c.Server); err == nil {
@@ -370,12 +389,16 @@ func StopTeam(forget bool) {
 		close(teamStop)
 		teamStop = nil
 	}
+	old := teamCfg
 	teamCfg = nil
 	teamMu.Unlock()
 	if forget {
 		os.Remove(teamFile())
+		if old != nil && old.Token != "" {
+			go teamLogout(old.Server, old.Token)
+		}
 	}
-	setTeamState("Non collegato all'ingegnere", false)
+	setTeamState("Non collegato a LMU Lab", false)
 }
 
 func startTeam(cfg *TeamCfg) {
@@ -414,7 +437,11 @@ func teamLoop(cfg *TeamCfg, stop chan struct{}) {
 		scheme = "ws"
 	}
 	// v=2: il programma sa mandare i dati veloci (solo i campioni) quando qualcuno guarda
-	addr := scheme + "://" + u.Host + "/ws/agent?key=" + url.QueryEscape(cfg.Key) + "&v=2"
+	auth := "tok=" + url.QueryEscape(cfg.Token)
+	if cfg.Token == "" {
+		auth = "key=" + url.QueryEscape(cfg.Key) // vecchio collegamento con il codice
+	}
+	addr := scheme + "://" + u.Host + "/ws/agent?" + auth + "&v=2"
 	outbox := []teamLap{}
 	wait := 2 * time.Second
 	for {
@@ -423,12 +450,12 @@ func teamLoop(cfg *TeamCfg, stop chan struct{}) {
 			return
 		default:
 		}
-		setTeamState("Mi collego all'ingegnere…", false)
+		setTeamState("Mi collego a LMU Lab…", false)
 		c, err := wsDial(addr, 15*time.Second)
 		if err != nil {
 			var he *wsHTTPError
 			if errors.As(err, &he) && (he.Code == 403 || he.Code == 401) {
-				setTeamState("Collegamento non valido: scrivi di nuovo il codice dell'ingegnere", false)
+				setTeamState("Accesso non valido: premi «Collega» ed entra di nuovo con utente e password", false)
 				return
 			}
 			setTeamState("Sito non raggiungibile: riprovo tra poco", false)
@@ -445,7 +472,7 @@ func teamLoop(cfg *TeamCfg, stop chan struct{}) {
 		case !again:
 			return
 		case code == 4001:
-			setTeamState("L'ingegnere ti ha tolto: scrivi di nuovo il suo codice", false)
+			setTeamState("Il tuo account non è attivo: chiedi all'amministratore, poi premi «Collega» ed entra di nuovo", false)
 			return
 		case code == 4000:
 			setTeamState("Lo stesso collegamento è in uso su un altro PC: riprovo tra un minuto", false)
@@ -536,7 +563,7 @@ func teamSession(c *wsConn, cfg *TeamCfg, stop chan struct{}, outbox *[]teamLap)
 		}
 		return true
 	}
-	setTeamState("Collegato all'ingegnere come "+cfg.Name, true)
+	setTeamState("Collegato a LMU Lab come "+cfg.Name, true)
 	for {
 		select {
 		case <-stop:
@@ -555,7 +582,7 @@ func teamSession(c *wsConn, cfg *TeamCfg, stop chan struct{}, outbox *[]teamLap)
 				if m.Driver.Name != "" {
 					name = m.Driver.Name
 				}
-				setTeamState("Collegato all'ingegnere come "+name, true)
+				setTeamState("Collegato a LMU Lab come "+name, true)
 				if !resend() {
 					return 0, true
 				}

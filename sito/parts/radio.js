@@ -26,7 +26,7 @@ function rqPaint(){
   for (const box of $$('[data-rqbox]')){
     const lb = $('.rqlb', box); if (lb) lb.textContent = p ? 'Parla con' + ' ' + p.name : 'Parla al pilota';
     $$('button, input', box).forEach(el => { el.disabled = !on; });
-    const st = $('.rqs', box); if (!on && !st.dataset.keep) st.textContent = !TM.code ? 'Serve il codice per parlare con i piloti.' : !p ? 'Scegli un pilota.' : 'Il programma del pilota non è acceso.';
+    const st = $('.rqs', box); if (!on && !st.dataset.keep) st.textContent = !TM.code ? 'Entra con il tuo utente per parlare con i piloti.' : !p ? 'Scegli un pilota.' : 'Il programma del pilota non è acceso.';
   }
 }
 function rqStatus(t, cls, keep){ for (const st of $$('[data-rqbox] .rqs')){ st.className = 'rqs' + (cls ? ' ' + cls : ''); st.textContent = t; if (keep) st.dataset.keep = '1'; else delete st.dataset.keep; } }
@@ -35,7 +35,7 @@ async function rqSend(text, box){
   const p = TM.drv.find(d => d.id === RL.pid), name = p ? p.name : '';
   RQS.busy = true; rqStatus('Invio a' + ' ' + name + '…', '', true);
   try {
-    const j = await tmApi('api/radio', {code: TM.code, p: RL.pid, text, lang: LANG});
+    const j = await tmApi('api/radio', {p: RL.pid, text, lang: LANG});
     clearTimeout(RQS.tm);
     // la conferma del PC può arrivare prima della risposta del server
     if (RQS.ok.has(j.id)){ rqDone(); return true; }

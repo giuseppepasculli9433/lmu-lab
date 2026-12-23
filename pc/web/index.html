@@ -121,7 +121,8 @@ canvas{width:100%;display:block}
 .tmform{display:grid;gap:10px;margin:8px 0}
 .tmform input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:12px;border-radius:10px;border:1px solid #444;background:#111;color:#fff;font:16px system-ui,sans-serif}
 .tmform details{display:grid;gap:8px}.tmform details label{display:block;margin-top:8px;text-align:left}
-#tmCode{font:700 26px/1.2 ui-monospace,Consolas,monospace;text-align:center;letter-spacing:.12em;text-transform:uppercase}
+#tmUser,#tmPass{font-size:18px}
+.tmold{color:#ffd666;font-size:14px;text-align:center}
 #tmState{font-size:18px;font-weight:600;text-align:center}
 .waitbar{display:none;margin:10px auto 0;max-width:1600px;padding:12px 14px;border-radius:12px;background:#2a1f0b;border:1px solid #5a4410;color:#ffd666;font-size:13px;line-height:1.5}
 .waitbar.show{display:block;margin-left:10px;margin-right:10px}
@@ -145,7 +146,7 @@ canvas{width:100%;display:block}
   <div class="brand"><b>LMU</b> Ingegnere</div>
   <div class="sess" id="sess">In attesa del gioco…</div>
   <button class="btn" id="phoneBtn" title="Collega il telefono">📱 Telefono</button>
-  <button class="btn" id="teamBtn" title="Collega il PC all'ingegnere">🔗 Collega</button>
+  <button class="btn" id="teamBtn" title="Collega il PC a LMU Lab">🔗 Collega</button>
   <button class="btn" id="voiceBtn" title="Voce dell'ingegnere">🔈 Voce</button>
 </header>
 <nav id="nav">
@@ -166,11 +167,13 @@ canvas{width:100%;display:block}
   <button class="btn" onclick="$('modal').classList.remove('show')">Chiudi</button>
 </div></div>
 <div class="modal" id="tmodal"><div class="mbox">
-  <h3>Collega all'ingegnere</h3>
+  <h3>Collega a LMU Lab</h3>
   <div id="tmState"></div>
+  <p class="tmold" id="tmOld" hidden>Questo PC usa ancora il vecchio codice: entra con il tuo utente e la password. I tuoi giri restano.</p>
   <form id="tmForm" class="tmform">
-    <p class="muted">Scrivi il codice che ti ha dato l'ingegnere, per esempio K7M-42X. Si fa una volta sola: poi il programma manda la diretta e i giri da solo.</p>
-    <input id="tmCode" placeholder="K7M-42X" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" aria-label="Codice dell'ingegnere">
+    <p class="muted">Entra con il nome utente e la password che hai scelto dal link dell'amministratore. Si fa una volta sola: poi il programma manda la diretta e i giri da solo. La password non resta sul PC.</p>
+    <input id="tmUser" placeholder="Nome utente" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" aria-label="Nome utente">
+    <input id="tmPass" type="password" placeholder="Password" autocomplete="current-password" maxlength="128" aria-label="Password">
     <details><summary class="muted">Altro</summary>
       <label class="muted">Sito<input id="tmSrv" autocomplete="off" spellcheck="false"></label>
     </details>
@@ -620,7 +623,9 @@ function teamPaint(t){
   $('teamBtn').textContent = t.live ? '🔗 Collegato ✓' : t.on ? '🔗 Collegato' : '🔗 Collega';
   $('tmState').textContent = t.state || '';
   $('tmOff').style.display = t.on ? '' : 'none';
-  $('tmForm').style.display = t.on ? 'none' : '';
+  // collegato ancora con il vecchio codice: si può entrare con l'account senza scollegare (i giri passano all'account)
+  $('tmForm').style.display = t.on && !t.old ? 'none' : '';
+  $('tmOld').hidden = !(t.on && t.old);
   if (!$('tmSrv').value) $('tmSrv').value = t.defaultServer || '';
 }
 async function showTeam(){ $('tmodal').classList.add('show'); $('tmErr').textContent = ''; teamPaint(await teamInfo()); }
@@ -631,10 +636,10 @@ $('tmForm').onsubmit = async ev => {
   try {
     const r = await fetch('/api/team', {method: 'POST', headers: {'content-type': 'application/json'},
       // indirizzo lasciato com'è: il programma prova da solo i siti proposti
-      body: JSON.stringify({server: $('tmSrv').value.trim() === ((TEAM && TEAM.defaultServer) || '') ? '' : $('tmSrv').value, code: $('tmCode').value})});
+      body: JSON.stringify({server: $('tmSrv').value.trim() === ((TEAM && TEAM.defaultServer) || '') ? '' : $('tmSrv').value, user: $('tmUser').value, pass: $('tmPass').value})});
     const j = await r.json();
     if (!r.ok) $('tmErr').textContent = j.error || 'Non riesco a collegarmi';
-    else { $('tmCode').value = ''; teamPaint(j); }
+    else { $('tmPass').value = ''; teamPaint(j); }
   } catch(e) { $('tmErr').textContent = 'Il programma non risponde'; }
   $('tmGo').disabled = false; $('tmGo').textContent = 'Collega';
 };

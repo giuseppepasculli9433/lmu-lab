@@ -1,7 +1,7 @@
 // ---------- analisi dei giri veri: grafici, curve, settori e micro errori ----------
 const AN = {a: '', b: '', opts: [], cache: {}, d: null, cur: -1};
 const lapById = id => RL.laps.find(l => 'L' + l.id === id);
-// i giri da confrontare: quelli del pilota guardato (con la traccia) e il migliore di ogni altro pilota con lo stesso codice
+// i giri da confrontare: quelli del pilota guardato (con la traccia) e il migliore di ogni altro pilota che si può vedere
 function lapOpts(){
   const o = [], me = TM.drv.find(d => d.id === RL.pid), myName = me ? me.name : R.you.drv, trk = R.s.track, t0 = Date.now() - (R.s.et || 0) * 1000 - 90000;
   const when = l => l.ts >= t0 ? '' : ' · ' + tmAgo(l.ts);
@@ -153,7 +153,7 @@ function stratDefaults(){
   return {h, lap, cons: +cons.toFixed(2), pit: 25, ref: 32, tyre: 13};
 }
 function updStratNow(){
-  if (!R){ $('#sNowT').textContent = 'Nessun pilota in pista'; $('#sNow').innerHTML = '<p class="note" style="margin:0">' + 'I numeri di adesso arrivano quando un pilota con il tuo codice è in pista.' + '</p>'; return; }
+  if (!R){ $('#sNowT').textContent = 'Nessun pilota in pista'; $('#sNow').innerHTML = '<p class="note" style="margin:0">' + 'I numeri di adesso arrivano quando uno dei tuoi piloti è in pista.' + '</p>'; return; }
   const s = R.s, S = s.strategy || {}, E = energyNow(s), c = R.you;
   $('#sNowT').textContent = '#' + c.num + ' ' + c.drv + ' · giro ' + (s.lap + 1);
   const tiles = [[E.ve ? 'Energia adesso' : 'Carburante adesso', E.ve ? Math.round(s.ve) + '%' : nf(s.fuel, 1) + ' L', E.lapsE === E.lapsE ? nf(E.lapsE, 1) + ' giri con quello che resta' : 'serve un giro per il consumo'],
@@ -162,16 +162,16 @@ function updStratNow(){
     ['Da aggiungere fino alla fine', S.fuelToAdd > 0 ? nf(S.fuelToAdd, 1) + ' L' : '–', 'di carburante'], ['Tempo che resta', s.remaining > 0 ? hms(s.remaining) : '–', s.track]];
   $('#sNow').innerHTML = tiles.map(r => '<article class="tl"><span class="lb">' + r[0] + '</span><b class="big">' + r[1] + '</b><span class="lb2">' + esc(r[2]) + '</span></article>').join('');
 }
-// ---------- squadra: i piloti con lo stesso codice ----------
+// ---------- squadra: i piloti che si possono vedere ----------
 const SQ = {laps: {}, at: 0, busy: false};
 function sqLoad(){
   if (SQ.busy || !TM.code || Date.now() - SQ.at < 30000) return;
   SQ.busy = true; SQ.at = Date.now();
-  Promise.all(TM.drv.map(d => tmApi('api/laps', {code: TM.code, p: d.id}).then(r => { SQ.laps[d.id] = r || []; }).catch(() => {}))).then(() => { SQ.busy = false; if (view === 'squadra') drawSquad(); if (R && view === 'analisi') drawAnalisi(); if (R && view === 'traiettorie' && G3 && G3.cmp.on) setCmp(true); });
+  Promise.all(TM.drv.map(d => tmApi('api/laps', {p: d.id}).then(r => { SQ.laps[d.id] = r || []; }).catch(() => {}))).then(() => { SQ.busy = false; if (view === 'squadra') drawSquad(); if (R && view === 'analisi') drawAnalisi(); if (R && view === 'traiettorie' && G3 && G3.cmp.on) setCmp(true); });
 }
 function drawSquad(){
   sqLoad();
-  $('#qSub').textContent = TM.code ? 'I piloti collegati con il codice ' + TM.code + ' e i loro tempi.' : 'Scrivi il codice nella pagina Pilota e ingegnere per vedere i piloti.';
+  $('#qSub').textContent = TM.code ? 'I piloti che puoi vedere e i loro tempi.' : 'Entra con il tuo utente per vedere i piloti.';
   $('#qOn').textContent = TM.drv.filter(d => d.online).length + ' online su ' + TM.drv.length;
   $('#qDrv').innerHTML = TM.drv.map(d => { const L = d.live, st = L && L.connected ? ['In pista · ' + (L.track || ''), 'on', 'In pista'] : d.online ? ['Programma acceso, in attesa del gioco', 'on', 'Online'] : ['Ultima volta: ' + tmAgo(d.lastSeen), '', 'Offline']; return '<a class="dr ' + st[1] + (d.id === RL.pid ? ' sel' : '') + '" href="#live-pilota" data-sq="' + d.id + '"><div class="av">' + esc(String(d.name).slice(0, 2).toUpperCase()) + '</div><div><b>' + esc(d.name) + '</b><small>' + esc(st[0]) + '</small></div><span class="st ' + st[1] + '">' + st[2] + '</span></a>'; }).join('') || '<p class="note">Nessun pilota ancora.</p>';
   // classifica interna: migliore di ognuno sulla pista e nella classe scelte

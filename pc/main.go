@@ -23,7 +23,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const version = "2.5"
+const version = "2.6"
 
 var (
 	eng       *Engineer
@@ -163,11 +163,12 @@ func routes() http.Handler {
 		switch r.Method {
 		case http.MethodPost:
 			var b struct {
-				Code   string `json:"code"`
+				User   string `json:"user"`
+				Pass   string `json:"pass"`
 				Server string `json:"server"`
 			}
 			json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&b)
-			err := TeamJoin(b.Server, b.Code)
+			err := TeamLogin(b.Server, b.User, b.Pass)
 			if err != nil {
 				w.Header().Set("Content-Type", "application/json; charset=utf-8")
 				w.WriteHeader(400)
@@ -288,7 +289,6 @@ func main() {
 	noBrowser := flag.Bool("nobrowser", false, "non aprire il browser all'avvio")
 	auto := flag.Bool("autostart", false, "avvia automaticamente con Windows")
 	noAuto := flag.Bool("noautostart", false, "togli l'avvio automatico")
-	codice := flag.String("codice", "", "codice dell'ingegnere (es. K7M-42X)")
 	flag.Parse()
 
 	if *auto {
@@ -312,14 +312,8 @@ func main() {
 	}
 
 	eng = NewEngineer(filepath.Join(exeDir(), "sessioni"))
-	if *codice != "" {
-		if err := TeamJoin("", *codice); err != nil {
-			fmt.Println("Codice dell'ingegnere:", err)
-		}
-	} else {
-		loadTeam()
-		loadVoice()
-	}
+	loadTeam()
+	loadVoice()
 	var src Source
 	if *demo {
 		src = NewDemo(*speed)
@@ -353,9 +347,9 @@ func main() {
 	fmt.Println(" Sulla dashboard: pulsante 'Telefono' = QR code da inquadrare.")
 	fmt.Println(" Lascia aperta questa finestra (puoi ridurla a icona).")
 	if t := TeamInfo(); t["on"] == true {
-		fmt.Printf(" Ingegnere: dati inviati a %v come %v\n", t["server"], t["name"])
+		fmt.Printf(" LMU Lab: dati inviati a %v come %v\n", t["server"], t["name"])
 	} else {
-		fmt.Println(" Ingegnere: non collegato. Sulla dashboard premi 'Collega' e scrivi il codice dell'ingegnere.")
+		fmt.Println(" LMU Lab: non collegato. Sulla dashboard premi 'Collega' ed entra con il tuo utente e la password.")
 	}
 	fmt.Println(line)
 	if !*noBrowser {

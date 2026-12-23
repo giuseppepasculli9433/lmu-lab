@@ -196,7 +196,7 @@ body.nodata #v-live,body.nodata #v-auto,body.nodata #v-traiettorie,body.nodata #
 <header class="hd">
 <a class="brand" href="#live" aria-label="LMU Lab"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="9" fill="#FF453A"/><path d="M6.5 20.5h5l3-9 4 11 3-6.5h4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="bt">LMU Lab</span></a>
 <nav class="nav" aria-label="Sezioni">
-<a href="#live" data-v="live">Live</a><a href="#auto" data-v="auto">Auto</a><a href="#traiettorie" data-v="traiettorie">Mappa 3D</a><a href="#volante" data-v="volante">Volante</a><a href="#analisi" data-v="analisi">Analisi</a><a href="#strategia" data-v="strategia">Strategia</a><a href="#squadra" data-v="squadra">Squadra</a><a href="#circuiti" data-v="circuiti">Circuiti<span class="n2"> e auto</span></a>
+<a href="#live" data-v="live">Live</a><a href="#auto" data-v="auto">Auto</a><a href="#traiettorie" data-v="traiettorie">Mappa 3D</a><a href="#volante" data-v="volante">Volante</a><a href="#analisi" data-v="analisi">Analisi</a><a href="#strategia" data-v="strategia">Strategia</a><a href="#squadra" data-v="squadra">Squadra</a><a href="#circuiti" data-v="circuiti">Circuiti<span class="n2"> e auto</span></a><a href="#admin" data-v="admin" class="admo">Admin</a>
 </nav>
 <div class="race" aria-label="Stato della gara"><i class="fdot" id="hFlag"></i><span id="hTrk">–</span><b id="hPos">–</b><span class="m" id="hLeft">–</span></div>
 <a class="conn" href="#collega" data-v="collega"><i></i><span>Nessun dato ·</span><b class="ct">Collega<em class="c2"> il PC</em></b></a>
@@ -898,7 +898,7 @@ a.dr{color:inherit;text-decoration:none}a.dr.sel{box-shadow:inset 0 0 0 2px #fff
 </div>
 </section>
 
-<section class="view" id="v-collega" aria-label="Pilota e ingegnere">
+<section class="view" id="v-collega" aria-label="Account">
 <style>
 .cog{display:grid;gap:10px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
 .steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:s}
@@ -965,22 +965,84 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 <article class="tl" aria-label="Come si collega"><h2 style="font-size:34px">Come arrivano i dati dal gioco</h2>
 <div class="flow" aria-label="Percorso dei dati"><div>LMU<small>sul PC</small></div><div>LMU Ingegnere<small>programma</small></div><div>Server<small>LMU Lab</small></div><div>Telefono e PC<small>questo sito</small></div></div>
 <ol class="steps">
-<li><div><b>L'ingegnere crea il codice</b><p>In «Sono l'ingegnere» preme «Crea il mio codice», per esempio K7M-42X, e lo manda ai piloti, anche su WhatsApp. Lo stesso codice va bene per tutti.</p></div></li>
+<li><div><b>L'amministratore crea il tuo account</b><p>Ti manda un link, anche su WhatsApp: lo apri e scegli la tua password. Ognuno ha il suo nome utente e la sua password.</p></div></li>
 <li><div><b>Il pilota attiva la telemetria in LMU</b><p>In Impostazioni, Gameplay, mette «Enable Plugins» su ON. Si fa una volta sola.</p></div></li>
 <li><div><b>Scarica LMU Ingegnere sul PC</b><p>Il programma legge i dati del gioco 50 volte al secondo e parte da solo con Windows. Se Windows avvisa, premi «Ulteriori informazioni» e poi «Esegui comunque».</p><a class="btn pri dlb" href="download/LMU_Ingegnere.exe" download>Scarica per Windows</a></div></li>
-<li><div><b>Il pilota scrive il codice nel programma</b><p>Nel programma preme «Collega» e scrive il codice. Si fa una volta sola: da lì il PC manda la diretta e i giri da solo, con il nome del gioco.</p></div></li>
-<li><div><b>Vi vedete in diretta</b><p>Chi ha il codice guarda i piloti in «Diretta dei piloti», dal telefono, dal tablet o dal PC.</p></div></li>
+<li><div><b>Nel programma entri con il tuo utente</b><p>Premi «Collega» e scrivi nome utente e password. Si fa una volta sola: da lì il PC manda la diretta e i giri da solo. La password non resta sul PC.</p></div></li>
+<li><div><b>Ognuno vede quello che gli spetta</b><p>Il pilota vede i suoi dati, l'ingegnere i piloti che l'amministratore gli assegna, l'amministratore tutto. Dal telefono, dal tablet o dal PC.</p></div></li>
 </ol>
 </article>
 <div style="display:flex;flex-direction:column;gap:10px">
-<article class="tl tmbox" id="tmBox" hidden aria-label="Pilota o ingegnere"></article>
+<article class="tl tmbox" id="tmBox" hidden aria-label="Il tuo account"></article>
 <button type="button" class="tl inst" data-inst hidden><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M12 6.8v7.4M8.9 11.2l3.1 3.1 3.1-3.1"/></svg><b>Installa l'app</b><small></small></button>
 <article class="tl" aria-label="Stato"><span class="lb">Stato</span><div class="stat"><div><span>Programma per il PC</span><b class="grn">Pronto</b></div><div><span>Server</span><b class="yel" id="srvSt">Da attivare</b></div><div><span>Dati in questa pagina</span><b id="srvData">Nessuno</b></div></div></article>
 <article class="tl" aria-label="Cosa arriva dal gioco"><span class="lb">Cosa arriva dal gioco</span>
 <ul class="chan"><li>Posizione 3D di tutte le auto</li><li>Velocità, marcia, giri motore</li><li>Gas, freno e sterzo</li><li>Gomme: temperature, pressioni, usura</li><li>Freni: temperature e usura</li><li>Danni: 8 zone, ala, sospensioni, aerodinamica</li><li>Carburante ed energia virtuale</li><li>Motore, ibrido ed elettronica</li><li>Tempi, settori, classifica e soste</li><li>Bandiere e meteo</li></ul>
-<p class="note" style="margin:4px 0 0">Il programma legge solo i dati del gioco: niente password e niente file personali.</p></article>
+<p class="note" style="margin:4px 0 0">Il programma legge solo i dati del gioco, niente file personali. La password serve solo per collegarlo e non resta sul PC.</p></article>
 </div>
 </div>
+</section>
+
+<section class="view" id="v-admin" aria-label="Amministrazione">
+<style>
+body:not([data-role=admin]) .admo{display:none!important}
+body[data-role=pilota] [data-rqbox]{display:none!important}
+.auth{position:fixed;inset:0;z-index:300;background:#000;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(28px,env(safe-area-inset-top)) 18px max(40px,env(safe-area-inset-bottom))}
+.auth[hidden]{display:none}
+body.locked{overflow:hidden}
+.aubox{width:min(440px,100%);margin:4vh auto 0;display:grid;gap:14px}
+.aulogo{display:flex;align-items:center;gap:10px;font:700 28px/1 "Barlow Condensed",sans-serif;color:#fff}
+.aulogo svg{width:42px;height:42px}
+.aubox h1{margin:6px 0 0;font:700 42px/1.05 "Barlow Condensed",sans-serif;color:#fff}
+.aus{margin:0;color:var(--ink2);font-size:17px;line-height:1.45}
+.auf{display:grid;gap:12px;padding:16px;border-radius:18px;background:var(--t1)}
+.auf input{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--ln);background:#0b0c0e;color:#fff;padding:0 12px;font-size:17px}
+.auf input:focus{outline:2px solid #fff;outline-offset:1px}
+.auf .btn{min-height:52px;font-size:18px}
+.aum{margin:0;padding:10px 12px;border-radius:12px;font-size:15px;background:rgba(255,69,58,.16);color:#FF8A80}
+.aum[hidden]{display:none}
+.acw{display:grid;gap:2px;min-width:0}.acw small{color:var(--ink3);font-size:14px}
+.acpw summary{cursor:pointer;color:#fff;font-weight:600;min-height:40px;display:flex;align-items:center}
+.acpw[open] summary{margin-bottom:8px}
+.adtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.adtop h2{margin:0;font:700 34px/1 "Barlow Condensed",sans-serif}
+.adtop small{color:var(--ink3);font-size:14px}
+#adBox>.tmm{margin-bottom:10px}
+.adgrid{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:start}
+@media (max-width:899px){.adgrid{grid-template-columns:minmax(0,1fr)}}
+.adw{display:grid;gap:10px}
+.adul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.adul>li{display:grid;gap:6px;padding:12px;border-radius:14px;background:var(--t2)}
+.adh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.adh b{font-size:18px;margin-right:2px}
+.adul small{color:var(--ink3);font-size:14px}
+.pill{display:inline-flex;align-items:center;min-height:24px;padding:0 9px;border-radius:999px;font:600 13px/1 Inter,sans-serif;background:var(--t3);color:#fff}
+.pill.g{background:rgba(48,209,88,.18);color:#7CE59A}.pill.y{background:rgba(255,214,10,.16);color:#FFD60A}.pill.r{background:rgba(255,69,58,.18);color:#FF8A80}
+.ads{display:grid;gap:6px}
+.adch{display:flex;flex-wrap:wrap;gap:6px}
+.adch button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--ln);background:transparent;color:var(--ink2);font:600 14px Inter,sans-serif;cursor:pointer}
+.adch button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+.adsel{min-height:36px;border-radius:10px;border:1px solid var(--ln);background:#0b0c0e;color:#fff;padding:0 8px;font-size:14px;max-width:100%}
+.adinv{display:grid;gap:8px;padding:14px;border-radius:14px;background:rgba(48,209,88,.10);border:1px solid rgba(48,209,88,.35)}
+.adinv small{color:var(--ink2);font-size:14px}
+.adinv code{font:13px/1.4 "JetBrains Mono",ui-monospace,monospace;word-break:break-all;color:#fff;background:#0b0c0e;padding:8px 10px;border-radius:10px;user-select:all}
+.adflt{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:end}
+.adflt .fl{min-width:140px;flex:1 1 140px;gap:4px;font-size:14px}
+.adflt select,#adNew select{min-height:42px;border-radius:10px;border:1px solid var(--ln);background:#0b0c0e;color:#fff;padding:0 8px;font-size:15px;width:100%}
+.adck{display:flex;align-items:center;gap:8px;min-height:42px;font-size:15px;color:var(--ink2)}
+.adck input{width:20px;height:20px}
+.adtw{overflow:auto;border-radius:12px;border:1px solid var(--ln);max-height:72vh}
+.adt{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}
+.adt th{position:sticky;top:0;z-index:1;background:#141518;text-align:left;font-weight:600;color:var(--ink3);padding:9px 10px}
+.adt td{padding:8px 10px;border-top:1px solid var(--ln)}
+.adt td.n{text-align:right;font-family:"JetBrains Mono",ui-monospace,monospace}
+.adt td.wrapc{white-space:normal;min-width:220px}
+.adt tr.best td{color:#D08CFF}
+.adt tr.bad td{color:#FF8A80}
+.adul .btn{background:var(--t3)}
+.adul .btn.red{background:var(--red)}
+@media (max-width:1399px){.nav a.admo{display:none!important}}
+</style>
+<div id="adBox"></div>
 </section>
 
 </main>
@@ -1000,10 +1062,12 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 <a href="#diretta" data-v="diretta"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M4.9 4.9a10 10 0 000 14.2M19.1 4.9a10 10 0 010 14.2"/></svg>Diretta dei piloti<small>I dati veri di chi sta guidando</small></a>
 <a href="#squadra" data-v="squadra"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.3"/><circle cx="17.2" cy="9.6" r="2.6"/><path d="M2.8 19.5c.3-3.6 2.8-5.6 6.2-5.6s5.9 2 6.2 5.6M15.6 14.4c2.9-.4 5.1 1.2 5.6 4.6"/></svg>Squadra<small>Piloti online, classifica interna, setup</small></a>
 <a href="#circuiti" data-v="circuiti"><svg viewBox="0 0 24 24"><path d="M5.5 18.5c-3-2.4-2-7.3 1.6-7.3h5.2c2.3 0 2.4-3.1.4-3.9-1.8-.8-1.2-3.4.9-3.4h3.3c3.3 0 5.4 3.1 4.4 6.4l-1.8 5.9c-.7 2.1-2.4 3.3-4.6 3.3H8.6c-1.2 0-2.2-.4-3.1-1z"/></svg>Circuiti e auto<small>Tutte le piste e le auto, DLC compresi</small></a>
-<a href="#collega" data-v="collega"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="9" rx="1.5"/><path d="M7 17h5M9.5 13v4"/><rect x="17" y="9" width="4.5" height="11" rx="1.2"/></svg>Pilota e ingegnere<small>Codice pilota, PC collegato e diretta</small></a>
+<a href="#collega" data-v="collega"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="9" rx="1.5"/><path d="M7 17h5M9.5 13v4"/><rect x="17" y="9" width="4.5" height="11" rx="1.2"/></svg>Account<small>Il tuo utente, il PC e la password</small></a>
+<a href="#admin" data-v="admin" class="admo"><svg viewBox="0 0 24 24"><path d="M12 2.8l7.5 3v5.6c0 4.6-3.1 8.2-7.5 9.8-4.4-1.6-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.6 12.2l2.3 2.3 4.6-4.8"/></svg>Amministrazione<small>Account, giri, sessioni e accessi</small></a>
 <button type="button" class="shi" data-inst hidden><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M12 6.8v7.4M8.9 11.2l3.1 3.1 3.1-3.1"/></svg>Installa l'app<small></small></button>
 </div>
 </div>
+<div class="auth" id="auth" hidden></div>
 <script type="application/json" id="trk-data">/*__TRACKS__*/</script>
 <script>
 /*__APP__*/

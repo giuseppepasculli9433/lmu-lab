@@ -1,0 +1,56 @@
+body:not([data-role=admin]) .admo{display:none!important}
+body[data-role=pilota] [data-rqbox]{display:none!important}
+.auth{position:fixed;inset:0;z-index:300;background:#000;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(28px,env(safe-area-inset-top)) 18px max(40px,env(safe-area-inset-bottom))}
+.auth[hidden]{display:none}
+body.locked{overflow:hidden}
+.aubox{width:min(440px,100%);margin:4vh auto 0;display:grid;gap:14px}
+.aulogo{display:flex;align-items:center;gap:10px;font:700 28px/1 "Barlow Condensed",sans-serif;color:#fff}
+.aulogo svg{width:42px;height:42px}
+.aubox h1{margin:6px 0 0;font:700 42px/1.05 "Barlow Condensed",sans-serif;color:#fff}
+.aus{margin:0;color:var(--ink2);font-size:17px;line-height:1.45}
+.auf{display:grid;gap:12px;padding:16px;border-radius:18px;background:var(--t1)}
+.auf input{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--ln);background:#0b0c0e;color:#fff;padding:0 12px;font-size:17px}
+.auf input:focus{outline:2px solid #fff;outline-offset:1px}
+.auf .btn{min-height:52px;font-size:18px}
+.aum{margin:0;padding:10px 12px;border-radius:12px;font-size:15px;background:rgba(255,69,58,.16);color:#FF8A80}
+.aum[hidden]{display:none}
+.acw{display:grid;gap:2px;min-width:0}.acw small{color:var(--ink3);font-size:14px}
+.acpw summary{cursor:pointer;color:#fff;font-weight:600;min-height:40px;display:flex;align-items:center}
+.acpw[open] summary{margin-bottom:8px}
+.adtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.adtop h2{margin:0;font:700 34px/1 "Barlow Condensed",sans-serif}
+.adtop small{color:var(--ink3);font-size:14px}
+#adBox>.tmm{margin-bottom:10px}
+.adgrid{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:start}
+@media (max-width:899px){.adgrid{grid-template-columns:minmax(0,1fr)}}
+.adw{display:grid;gap:10px}
+.adul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.adul>li{display:grid;gap:6px;padding:12px;border-radius:14px;background:var(--t2)}
+.adh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.adh b{font-size:18px;margin-right:2px}
+.adul small{color:var(--ink3);font-size:14px}
+.pill{display:inline-flex;align-items:center;min-height:24px;padding:0 9px;border-radius:999px;font:600 13px/1 Inter,sans-serif;background:var(--t3);color:#fff}
+.pill.g{background:rgba(48,209,88,.18);color:#7CE59A}.pill.y{background:rgba(255,214,10,.16);color:#FFD60A}.pill.r{background:rgba(255,69,58,.18);color:#FF8A80}
+.ads{display:grid;gap:6px}
+.adch{display:flex;flex-wrap:wrap;gap:6px}
+.adch button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--ln);background:transparent;color:var(--ink2);font:600 14px Inter,sans-serif;cursor:pointer}
+.adch button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+.adsel{min-height:36px;border-radius:10px;border:1px solid var(--ln);background:#0b0c0e;color:#fff;padding:0 8px;font-size:14px;max-width:100%}
+.adinv{display:grid;gap:8px;padding:14px;border-radius:14px;background:rgba(48,209,88,.10);border:1px solid rgba(48,209,88,.35)}
+.adinv small{color:var(--ink2);font-size:14px}
+.adinv code{font:13px/1.4 "JetBrains Mono",ui-monospace,monospace;word-break:break-all;color:#fff;background:#0b0c0e;padding:8px 10px;border-radius:10px;user-select:all}
+.adflt{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:end}
+.adflt .fl{min-width:140px;flex:1 1 140px;gap:4px;font-size:14px}
+.adflt select,#adNew select{min-height:42px;border-radius:10px;border:1px solid var(--ln);background:#0b0c0e;color:#fff;padding:0 8px;font-size:15px;width:100%}
+.adck{display:flex;align-items:center;gap:8px;min-height:42px;font-size:15px;color:var(--ink2)}
+.adck input{width:20px;height:20px}
+.adtw{overflow:auto;border-radius:12px;border:1px solid var(--ln);max-height:72vh}
+.adt{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}
+.adt th{position:sticky;top:0;z-index:1;background:#141518;text-align:left;font-weight:600;color:var(--ink3);padding:9px 10px}
+.adt td{padding:8px 10px;border-top:1px solid var(--ln)}
+.adt td.n{text-align:right;font-family:"JetBrains Mono",ui-monospace,monospace}
+.adt td.wrapc{white-space:normal;min-width:220px}
+.adt tr.best td{color:#D08CFF}
+.adt tr.bad td{color:#FF8A80}
+.adul .btn{background:var(--t3)}
+.adul .btn.red{background:var(--red)}
+@media (max-width:1399px){.nav a.admo{display:none!important}}

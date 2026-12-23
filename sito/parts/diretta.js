@@ -1,4 +1,4 @@
-// ---------- diretta: i dati veri di LMU che il programma del PC manda al sito, per chi ha il codice ----------
+// ---------- diretta: i dati veri di LMU che il programma del PC manda al sito, per chi può vederli ----------
 // Usa lo stesso collegamento delle altre pagine (RL): il pilota scelto qui è quello di tutto il sito.
 const DR = {open: false};
 const dv = v => typeof v === 'number' && isFinite(v);
@@ -7,8 +7,8 @@ function drOpen(){
   DR.open = true;
   if (!TM.ready){ drMsg('Mi collego al server…'); return; }
   if (!TM.on){ $('#drSel').innerHTML = ''; drMsg('La diretta funziona dal sito di LMU Lab, con il server acceso.'); return; }
-  if (!TM.code){ $('#drSel').innerHTML = ''; drMsgH('Per vedere la diretta scrivi il codice nella pagina <a href="#collega">Pilota e ingegnere</a>.'); return; }
-  if (!TM.drv.length){ $('#drSel').innerHTML = ''; drMsg('Nessun pilota ancora: appena un pilota scrive il codice nel programma, compare qui.'); return; }
+  if (!TM.code){ $('#drSel').innerHTML = ''; drMsg('Entra con il tuo utente per vedere la diretta.'); return; }
+  if (!TM.drv.length){ $('#drSel').innerHTML = ''; const n = tmNone(); drMsgH('<b>' + n[0] + '</b> ' + n[1]); return; }
   rlEnsure();
   drChips(); drDraw();
 }

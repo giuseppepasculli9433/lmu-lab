@@ -1049,9 +1049,10 @@ const TABS = {
   squadra: [['piloti', 'Piloti'], ['classifica', 'Classifica'], ['sessioni', 'Sessioni']],
   circuiti: [['piste', 'Circuiti'], ['auto', 'Auto'], ['classi', 'Classi']],
   collega: [],
-  diretta: []
+  diretta: [],
+  admin: [['utenti', 'Account'], ['giri', 'Giri'], ['sessioni', 'Sessioni'], ['accessi', 'Accessi']]
 };
-const VT = {collega: 'Pilota e ingegnere', volante: 'Volante, pedali e classifica', diretta: 'Diretta dei piloti'};
+const VT = {collega: 'Account', admin: 'Amministrazione', volante: 'Volante, pedali e classifica', diretta: 'Diretta dei piloti'};
 let view = '', tab = '';
 function parseHash(){
   let h = ''; try { h = decodeURIComponent((location.hash || '').slice(1)); } catch (e) {}
@@ -1081,7 +1082,7 @@ function route(){
   if (vc){
     $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
     $$('a[data-v]').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    const mb = $('#moreBtn'); if (mb) mb.classList.toggle('on', ['squadra', 'circuiti', 'collega', 'diretta'].includes(v));
+    const mb = $('#moreBtn'); if (mb) mb.classList.toggle('on', ['squadra', 'circuiti', 'collega', 'diretta', 'admin'].includes(v));
     if (pv === 'diretta') drClose();
     buildTabs(v); updTools();
   }
@@ -1115,6 +1116,8 @@ function onView(v, t){
   if (v === 'squadra') drawSquad();
   if (v === 'circuiti'){ drawCat(); $('#cFlt').hidden = t === 'classi'; }
   if (v === 'diretta') drOpen();
+  if (v === 'collega') tmDraw();
+  if (v === 'admin') adOpen(t);
 }
 // schermo intero e schermo sempre acceso, utili sul tablet accanto al volante
 const FS = !!(D.fullscreenEnabled && D.documentElement.requestFullscreen);
@@ -1232,31 +1235,58 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 
-// ---------- pilota e ingegnere: solo un codice, niente squadre, nomi o PIN ----------
-// Si accende solo quando il sito è servito dal server di LMU Lab (risponde api/status).
-// Ingegnere: con un tocco riceve un codice (es. K7M-42X) e lo manda ai piloti.
-// Pilota: scrive il codice nel programma sul PC. Chi ha il codice vede i piloti in diretta.
-const TM = {ready: false, on: false, code: '', owner: '', mode: 'pilota', drv: [], own: false, msg: '', ok: '', busy: false, del: -1, out: 0, nc: 0};
-const tmSave = () => { tmOwnSave(); try { if (TM.code) localStorage.setItem('lmulab.g', JSON.stringify({code: TM.code, owner: TM.owner, mode: TM.mode})); else localStorage.removeItem('lmulab.g'); } catch (e) {} };
-const tmRead = () => { try { return JSON.parse(localStorage.getItem('lmulab.g') || 'null') || {}; } catch (e) { return {}; } };
+// ---------- account: ognuno entra con il suo utente e la sua password ----------
+// L'accesso si chiede solo quando il sito è servito dal server di LMU Lab (risponde api/status).
+// Pilota: vede i suoi dati. Ingegnere: i piloti che l'amministratore gli assegna. Amministratore: tutto.
+// TM.code è il nome utente di chi è entrato ('' = nessuno): le altre pagine lo usano per sapere se c'è qualcuno.
+const TM = {ready: false, on: false, code: '', me: null, mine: 0, drv: [], msg: '', ok: '', busy: false, setup: false, out: 0};
 // messaggi del server (in italiano): le chiavi restano, i testi seguono la lingua della pagina
 const TM_ERR = {
-  'Codice sbagliato: controlla di averlo scritto bene.': 'Codice sbagliato: controlla di averlo scritto bene.',
+  'Entra con il tuo utente e la password.': 'Entra con il tuo utente e la password.',
+  'Utente o password sbagliati.': 'Utente o password sbagliati.',
   'Troppi tentativi: riprova tra qualche minuto.': 'Troppi tentativi: riprova tra qualche minuto.',
-  "Solo l'ingegnere che ha creato il codice.": "Solo l'ingegnere che ha creato il codice.",
-  'Troppi codici attivi sul server: riprova più tardi.': 'Troppi codici attivi sul server: riprova più tardi.',
+  "Link non valido o scaduto: chiedi un link nuovo all'amministratore.": "Link non valido o scaduto: chiedi un link nuovo all'amministratore.",
+  "Solo l'amministratore.": "Solo l'amministratore.",
   'Pilota non trovato.': 'Pilota non trovato.',
-  'Il programma del pilota non è acceso.': 'Il programma del pilota non è acceso.',
+  'Password: almeno 8 caratteri, senza il nome utente dentro e non troppo semplice.': 'Password: almeno 8 caratteri, senza il nome utente dentro e non troppo semplice.',
+  "Il tuo account è bloccato: chiedi all'amministratore.": "Il tuo account è bloccato: chiedi all'amministratore.",
+  "L'account non è ancora attivo: apri il link che ti ha mandato l'amministratore.": "L'account non è ancora attivo: apri il link che ti ha mandato l'amministratore.",
+  'Scrivi il tuo nome.': 'Scrivi il tuo nome.',
+  'Nome utente: da 3 a 24 caratteri, solo lettere minuscole, numeri, punto, trattino.': 'Nome utente: da 3 a 24 caratteri, solo lettere minuscole, numeri, punto, trattino.',
+  'Troppe richieste in attesa: riprova domani.': 'Troppe richieste in attesa: riprova domani.',
+  'La password attuale non è giusta.': 'La password attuale non è giusta.',
+  'Giro non trovato.': 'Giro non trovato.',
+  'Traccia non disponibile per questo giro.': 'Traccia non disponibile per questo giro.',
+  'Pista non ancora disegnata.': 'Pista non ancora disegnata.',
+  "La radio la usa l'ingegnere.": "La radio la usa l'ingegnere.",
+  'Scrivi il messaggio.': 'Scrivi il messaggio.',
   'Un attimo: un messaggio alla volta.': 'Un attimo: un messaggio alla volta.',
   'Troppi messaggi: aspetta un minuto.': 'Troppi messaggi: aspetta un minuto.',
-  'Scrivi il messaggio.': 'Scrivi il messaggio.'
+  'Il programma del pilota non è acceso.': 'Il programma del pilota non è acceso.',
+  'Scrivi il nome della persona.': 'Scrivi il nome della persona.',
+  'Scegli pilota o ingegnere.': 'Scegli pilota o ingegnere.',
+  'Questo nome utente esiste già.': 'Questo nome utente esiste già.',
+  'Troppi account.': 'Troppi account.',
+  'Account non trovato.': 'Account non trovato.',
+  'Questa operazione non si fa sul tuo account.': 'Questa operazione non si fa sul tuo account.',
+  "L'amministratore non si cambia da qui.": "L'amministratore non si cambia da qui.",
+  'Ruolo non valido.': 'Ruolo non valido.',
+  'Scrivi il nome.': 'Scrivi il nome.',
+  'Si assegnano piloti solo agli ingegneri.': 'Si assegnano piloti solo agli ingegneri.',
+  'Operazione sconosciuta.': 'Operazione sconosciuta.',
+  'Richiesta non valida.': 'Richiesta non valida.',
+  'Percorso sconosciuto.': 'Percorso sconosciuto.'
 };
-async function tmApi(path, body){
-  const r = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body || {}), cache: 'no-store'});
+async function tmReq(path, opt){
+  const r = await fetch(path, Object.assign({cache: 'no-store', credentials: 'same-origin'}, opt || {}));
   let j = null; try { j = await r.json(); } catch (e) {}
+  // accesso finito (scaduto, uscito da un altro dispositivo, password cambiata): si torna alla schermata d'accesso
+  if (r.status === 401 && TM.me && !/api\/(login|password|invite)/.test(path)) tmGone('Accesso scaduto: entra di nuovo.');
   if (!r.ok){ const e = new Error(j && j.error ? (TM_ERR[j.error] || j.error) : 'Il server non risponde (' + r.status + ').'); e.status = r.status; throw e; }
   return j;
 }
+const tmApi = (path, body) => tmReq(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body || {})});
+const tmGet = path => tmReq(path);
 async function tmInit(){
   RL.pid = prefs.pid || 0; RL.manual = !!RL.pid;
   await tmStart();
@@ -1264,83 +1294,91 @@ async function tmInit(){
   rlEnsure();
   if (view) onView(view, tab);
 }
-// apre il codice salvato (o appena scritto): torna falso se il codice non vale più
-async function tmOpen(code){
-  try {
-    const j = await tmApi('api/garage/open', {code, owner: TM.owner || undefined});
-    TM.code = j.code; TM.own = !!j.owner; TM.drv = j.pilots || []; tmSave(); return true;
-  } catch (e) {
-    if (e.status === 401){ TM.code = ''; TM.owner = ''; TM.own = false; TM.drv = []; tmSave(); return false; }
-    throw e;
-  }
-}
 async function tmStart(){
   try { const r = await fetch('api/status', {cache: 'no-store'}); if (!r.ok) return; const j = await r.json(); if (!j || j.app !== 'lmulab') return; TM.on = true; } catch (e) { return; }
-  const g = tmRead();
-  TM.mode = g.mode === 'ingegnere' ? 'ingegnere' : 'pilota'; TM.owner = g.owner || '';
-  if (!(await tmInvOpen(g)) && g.code){ try { if (!(await tmOpen(g.code))) TM.msg = 'Il codice non vale più: chiedi quello nuovo all\'ingegnere.'; } catch (e) { TM.code = g.code; TM.msg = e.message; } } tmInvGo();
-  tmDraw();
+  await tmMe();
+  if (INVT) await authInvite();
+  else if (AU.mode === 'setup' && !TM.setup && !AU.force) AU.mode = 'login';
+  authPaint(); tmDraw();
   setInterval(() => {
     if (!TM.code || TM.busy || D.hidden) return;
     tmLoad().then(() => { rlEnsure(); if (view === 'collega') tmDraw(); else if (view === 'diretta') drOpen(); else if (view === 'squadra') drawSquad(); });
   }, 10000);
 }
+async function tmMe(){
+  try { tmSet(await tmGet('api/me')); } catch (e) { AU.msg = e.message; }
+}
+function tmSet(j){
+  if (j && j.user){ TM.me = j.user; TM.code = j.user.login; TM.drv = j.pilots || []; TM.mine = j.mine || 0; TM.setup = false; }
+  else { TM.me = null; TM.code = ''; TM.drv = []; TM.mine = 0; TM.setup = !!(j && j.setup); }
+  D.body.dataset.role = TM.me ? TM.me.role : '';
+}
 async function tmLoad(){
-  try { TM.drv = await tmApi('api/pilots', {code: TM.code}); }
-  catch (e) { if (e.status === 401){ TM.code = ''; TM.own = false; TM.drv = []; tmSave(); TM.msg = 'Il codice non vale più: chiedi quello nuovo all\'ingegnere.'; } }
+  try { TM.drv = await tmGet('api/pilots'); } catch (e) {}
+}
+// accesso finito: via i dati di prima, di nuovo la schermata d'accesso
+function tmGone(msg){
+  TM.me = null; TM.code = ''; TM.drv = []; TM.mine = 0; D.body.dataset.role = '';
+  prefs.pid = 0; save(); rlStop();
+  AU.mode = 'login'; AU.msg = msg || ''; authPaint(); tmDraw();
 }
 const tmAgo = t => { if (!t) return "mai"; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "adesso" : m < 60 ? m + ' min fa' : m < 1440 ? Math.round(m / 60) + ' ore fa' : Math.round(m / 1440) + ' giorni fa'; };
 const tmDl = () => location.origin + '/download/LMU_Ingegnere.exe';
 // stato del PC di un pilota, in parole
 const tmState = d => { const L = d.live; return L && L.connected ? 'In pista' + ': ' + esc(L.track || '') + ' · ' + esc(L.car || '') + ' · ' + "giro" + ' ' + ((L.lap || 0) + 1) + (L.best > 0 ? ' · ' + "migliore" + ' ' + lt(L.best) : '') : d.online ? 'Programma acceso, in attesa del gioco' : !d.lastSeen ? 'PC mai collegato' : 'PC non collegato' + ' · ' + 'ultima volta' + ' ' + tmAgo(d.lastSeen); };
-// il messaggio che l'ingegnere manda ai piloti insieme al codice
-const tmInvite = code => 'Ciao! Il codice LMU Lab è' + ' ' + code + '.\n' +
-  '1. ' + 'Scarica il programma per il PC' + ': ' + tmDl() + '\n' +
-  '2. ' + 'In LMU: Impostazioni, Gameplay, «Enable Plugins» su ON.' + '\n' +
-  '3. ' + 'Apri il programma, premi «Collega» e scrivi il codice.' + '\n' +
-  'Per vedere la diretta' + ': ' + tmLink(code);
-const tmList = canDel => TM.drv.length
+// nessun pilota da vedere: cosa fare, secondo il ruolo [titolo, spiegazione in HTML]
+function tmNone(){
+  const r = TM.me ? TM.me.role : '';
+  if (r === 'admin') return ['Nessun pilota ancora.', 'Crea gli account dei piloti in <a href="#admin">Amministrazione</a>: ognuno collega il suo PC con utente e password.'];
+  if (r === 'ingegnere') return ['Nessun pilota assegnato a te.', 'L\'amministratore ti assegna i piloti da seguire.'];
+  return ['Il tuo PC non è ancora collegato.', 'Apri LMU Ingegnere sul PC, premi «Collega» e scrivi il tuo nome utente e la password: <a href="#collega">come si fa</a>.'];
+}
+const ROLE_N = {admin: 'Amministratore', ingegnere: 'Ingegnere', pilota: 'Pilota'};
+const tmList = () => TM.drv.length
   ? '<ul class="tml">' + TM.drv.map(d => {
       const on = d.online;
-      return '<li><div class="tmn"><i class="' + (on ? 'on' : '') + '"></i><b>' + esc(d.name) + '</b>' + (on ? '<a class="btn" href="#diretta" data-drv="' + d.id + '">Diretta</a>' : '') + '</div>' +
-        '<small>' + tmState(d) + '</small>' +
-        (canDel ? '<div class="tma"><button type="button" class="btn ' + (TM.del === d.id ? 'red' : '') + '" data-act="del" data-id="' + d.id + '">' + (TM.del === d.id ? 'Conferma: togli' : 'Togli') + '</button></div>' : '') + '</li>';
+      return '<li><div class="tmn"><i class="' + (on ? 'on' : '') + '"></i><b>' + esc(d.name) + '</b>' + (d.account ? '' : ' <span class="pill y">' + 'senza account' + '</span>') + (on ? '<a class="btn" href="#diretta" data-drv="' + d.id + '">Diretta</a>' : '') + '</div>' +
+        '<small>' + tmState(d) + '</small></li>';
     }).join('') + '</ul>'
-  : '<p class="note" style="margin:0">Nessun pilota ancora: appena un pilota scrive il codice nel programma, compare qui.</p>';
+  : '<p class="note" style="margin:0">' + tmNone()[1] + '</p>';
+// pagina Account: chi sei, il tuo PC, i piloti che vedi, la password
+const AC = {uid: 0};
 function tmDraw(){
   const box = $('#tmBox'), st = $('#srvSt'); if (!box || !TM.on) return;
   box.hidden = false;
   st.textContent = 'Attivo'; st.className = 'grn';
-  let h = '';
-  const note = (TM.msg ? '<p class="tmm bad" role="alert">' + esc(TM.msg) + '</p>' : '') + (TM.ok ? '<p class="tmm good" role="status">' + esc(TM.ok) + '</p>' : '');
-  const out = '<button type="button" class="btn ' + (TM.out ? 'red' : '') + '" id="tmOut">' + (TM.out ? 'Conferma: esci' : 'Esci') + '</button>';
-  if (!TM.code){
-    h = '<span class="lb">Pilota o ingegnere</span>' +
-      '<div class="tmmode" role="group" aria-label="Modalità"><button type="button" data-mode="pilota" aria-pressed="' + (TM.mode === 'pilota') + '">Sono il pilota</button><button type="button" data-mode="ingegnere" aria-pressed="' + (TM.mode === 'ingegnere') + '">Sono l\'ingegnere</button></div>' + note;
-    h += TM.mode === 'pilota'
-      ? '<form class="tmf" id="tmJoin"><label class="fl">Codice che ti ha dato l\'ingegnere<input name="code" class="tmcin" required maxlength="12" placeholder="K7M-42X" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button class="btn pri" type="submit">Entra</button></form>'
-      : '<button type="button" class="btn pri tmbig" id="tmNewG">Crea il mio codice</button>' +
-        '<form class="tmf tmadd" id="tmJoin"><label class="fl">Hai già un codice?<input name="code" class="tmcin sm" required maxlength="12" placeholder="K7M-42X" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button class="btn" type="submit">Apri</button></form>';
-  } else if (TM.mode === 'ingegnere'){
-    h = '<div class="row sb"><span class="lb">Modalità ingegnere</span>' + out + '</div>' + note +
-      (TM.out && TM.own ? '<p class="note" style="margin:0">Se esci, su questo dispositivo non potrai più cambiare il codice o togliere piloti.</p>' : '') +
-      '<div class="tmcode" aria-label="' + esc('Il tuo codice') + '">' + esc(TM.code) + '</div>' +
-      '<div class="row"><button type="button" class="btn pri" data-share="' + esc(tmInvite(TM.code)) + '">Invia ai piloti</button><button type="button" class="btn" data-copy="' + esc(TM.code) + '">Copia il codice</button><button type="button" class="btn" data-copy="' + esc(tmLink(TM.code)) + '">Copia il link</button></div>' +
-      '<p class="note" style="margin:0">I piloti scrivono questo codice nel programma sul PC, pulsante «Collega». Lo stesso codice va bene per tutti.</p>' +
-      '<span class="lb2">Piloti</span>' + tmList(TM.own) +
-      (TM.own
-        ? '<p class="note" style="margin:0">Il codice è finito in mani sbagliate? <button type="button" class="lnk ' + (TM.nc ? 'red' : '') + '" id="tmNewC">' + (TM.nc ? 'Conferma: cambia il codice' : 'Cambia il codice') + '</button>' + (TM.nc ? ' · ' + 'Quello vecchio smette di valere; i PC già collegati restano collegati.' : '') + '</p>'
-        : '<p class="note" style="margin:0">Per cambiare il codice o togliere piloti usa il dispositivo con cui hai creato il codice.</p>');
-  } else {
-    h = '<div class="row sb"><span class="lb">Modalità pilota</span>' + out + '</div>' + note +
+  const u = TM.me;
+  if (!u){ AC.uid = 0; box.innerHTML = '<p class="note" style="margin:0">' + 'Entra con il tuo utente per vedere il tuo account.' + '</p>'; return; }
+  // la parte fissa (con il modulo della password) si scrive una volta sola, così non si cancella mentre si scrive
+  if (AC.uid !== u.id || !$('#acDyn', box)){
+    AC.uid = u.id;
+    box.innerHTML =
+      '<div class="row sb"><div class="acw"><span class="lb">' + esc(u.name) + '</span><small>' + 'Utente' + ' <b class="tmc1">' + esc(u.login) + '</b> · ' + ROLE_N[u.role] + '</small></div>' +
+      '<button type="button" class="btn" id="tmOut">Esci</button></div>' +
+      '<div id="acMsg"></div>' +
+      (u.role === 'admin' ? '<a class="btn pri tmbig" href="#admin">Amministrazione</a>' : '') +
+      '<div id="acDyn"></div>' +
+      '<span class="lb2">Il tuo PC</span>' +
       '<ol class="tmsteps">' +
       '<li>' + 'Scarica LMU Ingegnere sul PC dove giochi.' + ' <a class="btn pri" href="download/LMU_Ingegnere.exe" download>Scarica per Windows</a></li>' +
       '<li>' + 'In LMU: Impostazioni, Gameplay, «Enable Plugins» su ON.' + '</li>' +
-      '<li>' + 'Apri il programma, premi «Collega» e scrivi il codice' + ': <b class="tmc1">' + esc(TM.code) + '</b></li>' +
+      '<li>' + 'Apri il programma, premi «Collega» e scrivi il tuo nome utente e la password.' + ' ' + 'Il programma tiene solo un suo accesso, non la password.' + '</li>' +
       '</ol>' +
-      '<span class="lb2">Piloti con questo codice</span>' + tmList(false);
+      '<details class="acpw"><summary>Cambia la password</summary>' +
+      '<form class="tmf" id="tmPw"><input type="text" name="username" value="' + esc(u.login) + '" autocomplete="username" hidden>' +
+      '<label class="fl">Password attuale<input type="password" name="old" required autocomplete="current-password" maxlength="128"></label>' +
+      '<label class="fl">Nuova password<input type="password" name="pass" required minlength="8" maxlength="128" autocomplete="new-password"></label>' +
+      '<label class="fl">Ripeti la nuova password<input type="password" name="pass2" required minlength="8" maxlength="128" autocomplete="new-password"></label>' +
+      '<p class="note" style="margin:0">' + 'Almeno 8 caratteri, senza il nome utente dentro.' + '</p>' +
+      '<button class="btn pri" type="submit">Cambia la password</button></form></details>' +
+      '<p class="note" style="margin:0"><button type="button" class="lnk" id="tmOthers">Esci dagli altri dispositivi</button> · ' + 'Il telefono o il PC perso non entrano più.' + '</p>';
   }
-  box.innerHTML = h;
+  const mine = TM.drv.find(d => d.id === TM.mine);
+  setH($('#acDyn', box),
+    (mine ? '<div class="tmpc"><i class="' + (mine.online ? 'on' : '') + '"></i><div><b>' + 'Il tuo PC' + '</b><small>' + tmState(mine) + '</small></div></div>' : '') +
+    (u.role !== 'pilota' ? '<span class="lb2">' + (u.role === 'admin' ? 'Tutti i piloti' : 'I tuoi piloti') + '</span>' + tmList() : ''));
+  setH($('#acMsg', box), (TM.msg ? '<p class="tmm bad" role="alert">' + esc(TM.msg) + '</p>' : '') + (TM.ok ? '<p class="tmm good" role="status">' + esc(TM.ok) + '</p>' : ''));
+  const ob = $('#tmOut', box); if (ob){ ob.textContent = TM.out ? 'Conferma: esci' : 'Esci'; ob.classList.toggle('red', !!TM.out); }
 }
 async function tmDo(fn){
   if (TM.busy) return; TM.busy = true; TM.msg = ''; TM.ok = '';
@@ -1349,16 +1387,353 @@ async function tmDo(fn){
 }
 function tmCopyFallback(txt){ const i = document.createElement('textarea'); i.value = txt; i.setAttribute('readonly', ''); i.style.position = 'fixed'; i.style.opacity = '0'; document.body.appendChild(i); i.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} i.remove(); return ok; }
 function tmCopy(txt, done){ try { navigator.clipboard.writeText(txt).then(done, () => { if (tmCopyFallback(txt)) done(); }); } catch (x) { if (tmCopyFallback(txt)) done(); } }
+// esce da questo dispositivo
+async function tmLogout(){
+  try { await tmApi('api/logout', {}); } catch (e) {}
+  tmGone('Sei uscito.');
+}
 function tmBind(){
+  authBind(); adBind();
   const box = $('#tmBox'); if (!box) return;
   box.addEventListener('submit', e => {
-    e.preventDefault(); const f = e.target, v = n => (f.elements[n] ? f.elements[n].value.trim() : '');
-    if (f.id === 'tmJoin') tmDo(async () => { const ow = tmOwners()[v('code').toUpperCase()]; TM.owner = ow || ''; if (ow) TM.mode = 'ingegnere'; if (!(await tmOpen(v('code')))) TM.msg = 'Codice sbagliato: controlla di averlo scritto bene.'; rlEnsure(); });
+    e.preventDefault(); const f = e.target, v = n => (f.elements[n] ? f.elements[n].value : '');
+    if (f.id === 'tmPw') tmDo(async () => {
+      if (v('pass') !== v('pass2')) throw new Error('Le due password nuove non sono uguali.');
+      await tmApi('api/password', {old: v('old'), pass: v('pass')});
+      f.reset(); f.closest('details').open = false;
+      TM.ok = 'Password cambiata. Gli altri dispositivi devono entrare di nuovo.';
+    });
   });
   box.addEventListener('click', e => {
     const a = e.target.closest('a[data-drv]'); if (a){ rlSelect(+a.dataset.drv, true); return; }
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.mode){ TM.mode = b.dataset.mode; TM.msg = ''; tmDraw(); const i = box.querySelector('form input'); if (i && TM.mode === 'pilota') i.focus(); return; }
+    if (b.id === 'tmOut'){
+      if (!TM.out){ TM.out = 1; tmDraw(); setTimeout(() => { if (TM.out){ TM.out = 0; tmDraw(); } }, 5000); return; }
+      TM.out = 0; tmLogout(); return;
+    }
+    if (b.id === 'tmOthers') return tmDo(async () => { const j = await tmApi('api/logout-others', {}); TM.ok = j.n ? 'Fatto: gli altri dispositivi devono entrare di nuovo.' : 'Nessun altro dispositivo era entrato.'; });
+  });
+}
+
+// ---------- schermata d'accesso, link d'invito, primo amministratore ----------
+const AU = {mode: 'login', msg: '', busy: false, inv: null, t: '', claim: '', force: false};
+// link d'invito: https://…/#invito=… porta alla scelta della password; poi il link sparisce dall'indirizzo
+const INVT = (() => {
+  const h = location.hash || '';
+  if (h === '#admin-nuovo'){ AU.mode = 'setup'; AU.force = true; try { history.replaceState(null, '', location.pathname + location.search + '#live'); } catch (e) {} return ''; }
+  const m = /^#invito=([a-f0-9]{48})$/.exec(h); if (!m) return '';
+  try { history.replaceState(null, '', location.pathname + location.search + '#collega'); } catch (e) {}
+  return m[1];
+})();
+async function authInvite(){
+  AU.t = INVT;
+  try { AU.inv = await tmGet('api/invite?t=' + INVT); AU.mode = 'invite'; AU.msg = ''; }
+  catch (e) { AU.inv = null; AU.mode = 'login'; AU.msg = e.message; }
+}
+const auLogo = () => { const s = $('.brand svg'); return '<div class="aulogo">' + (s ? s.outerHTML : '') + '<b>LMU Lab</b></div>'; };
+function authPaint(){
+  const el = $('#auth'); if (!el) return;
+  const show = TM.on && (!TM.me || AU.mode === 'invite');
+  el.hidden = !show; D.body.classList.toggle('locked', show);
+  if (!show){ el.innerHTML = ''; return; }
+  const msg = '<p class="aum bad" role="alert"' + (AU.msg ? '' : ' hidden') + '>' + esc(AU.msg) + '</p>';
+  const pw2 = '<label class="fl">Password<input type="password" name="pass" required minlength="8" maxlength="128" autocomplete="new-password"></label>' +
+    '<label class="fl">Ripeti la password<input type="password" name="pass2" required minlength="8" maxlength="128" autocomplete="new-password"></label>' +
+    '<p class="note" style="margin:0">' + 'Almeno 8 caratteri, senza il nome utente dentro.' + '</p>';
+  let h = auLogo();
+  if (AU.mode === 'invite' && AU.inv){
+    const i = AU.inv;
+    h += '<h1>' + (i.reset ? 'Scegli la nuova password' : 'Benvenuto' + ', ' + esc(i.name)) + '</h1>' +
+      '<p class="aus">' + 'Il tuo nome utente è' + ' <b class="tmc1">' + esc(i.login) + '</b> (' + ROLE_N[i.role] + '). ' + 'Scegli la tua password: ti serve per entrare dal telefono, dal PC e nel programma. Non la vede nessun altro.' + '</p>' +
+      (TM.me && TM.me.login !== i.login ? '<p class="note" style="margin:0">' + 'Su questo dispositivo adesso sei' + ' ' + esc(TM.me.name) + ': ' + 'se continui, entri come' + ' ' + esc(i.name) + '.</p>' : '') + msg +
+      '<form id="auInv" class="auf"><input type="text" name="username" value="' + esc(i.login) + '" autocomplete="username" hidden>' + pw2 +
+      '<button class="btn pri" type="submit">Salva ed entra</button></form>' +
+      (TM.me ? '<p class="note" style="margin:0"><button type="button" class="lnk" data-au="login">Annulla</button></p>' : '');
+  } else if (AU.mode === 'setup'){
+    h += '<h1>Primo accesso dell\'amministratore</h1>' +
+      '<p class="aus">' + 'Scegli nome, utente e password. La richiesta si conferma una volta sola, da chi gestisce il sito: poi sei tu a creare gli account di tutti.' + '</p>' + msg +
+      '<form id="auSetup" class="auf"><label class="fl">Il tuo nome<input name="name" required maxlength="32" autocomplete="name"></label>' +
+      '<label class="fl">Nome utente<input name="user" required maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="giuseppe"></label>' + pw2 +
+      '<button class="btn pri" type="submit">Invia la richiesta</button></form>' +
+      '<p class="note" style="margin:0"><button type="button" class="lnk" data-au="login">Torna all\'accesso</button></p>';
+  } else if (AU.mode === 'claim'){
+    h += '<h1>Richiesta inviata</h1><p class="aus">' + 'Codice di conferma' + ':</p><div class="tmcode">' + esc(AU.claim) + '</div>' +
+      '<p class="aus">' + 'Manda questo codice a chi gestisce il sito. Quando è confermato, entri con il nome utente e la password che hai scelto.' + '</p>' +
+      '<button type="button" class="btn" data-au="login">Vai all\'accesso</button>';
+  } else {
+    h += '<h1>Entra</h1>' + msg +
+      '<form id="auLogin" class="auf"><label class="fl">Nome utente<input name="user" required maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false"></label>' +
+      '<label class="fl">Password<input type="password" name="pass" required maxlength="128" autocomplete="current-password"></label>' +
+      '<button class="btn pri" type="submit">Entra</button></form>' +
+      '<p class="note" style="margin:0">' + 'Non hai un account? Chiedilo all\'amministratore: ti manda un link per scegliere la password.' + '</p>' +
+      (TM.setup ? '<p class="note" style="margin:0"><button type="button" class="lnk" data-au="setup">Primo accesso dell\'amministratore</button></p>' : '');
+  }
+  const lb = $('#lngBtn');
+  if (lb) h += '<p class="note" style="margin:0"><button type="button" class="lnk" data-lang lang="' + esc(lb.getAttribute('lang') || '') + '">' + esc(lb.getAttribute('aria-label') || '') + '</button></p>';
+  el.innerHTML = '<div class="aubox" role="dialog" aria-modal="true" aria-label="LMU Lab">' + h + '</div>';
+}
+// messaggio senza riscrivere il modulo (così quello che si è scritto resta)
+function auMsg(t){ const m = $('#auth .aum'); if (!m){ AU.msg = t; authPaint(); return; } m.textContent = t; m.hidden = !t; }
+function authIn(j, fresh){
+  tmSet(j); AU.msg = ''; AU.mode = 'login'; AU.inv = null; AU.t = '';
+  authPaint(); AC.uid = 0; TM.msg = ''; TM.ok = ''; tmDraw();
+  RL.pid = 0; RL.manual = false; rlReset(); rlEnsure();
+  if (fresh) location.hash = '#collega';
+  else if (view) onView(view, tab);
+}
+function authBind(){
+  const el = $('#auth'); if (!el) return;
+  el.addEventListener('submit', async e => {
+    e.preventDefault(); if (AU.busy) return;
+    const f = e.target, v = n => (f.elements[n] ? f.elements[n].value : ''), btn = f.querySelector('button[type=submit]');
+    AU.busy = true; if (btn) btn.disabled = true; auMsg('');
+    try {
+      if (f.id === 'auLogin') authIn(await tmApi('api/login', {user: v('user').trim(), pass: v('pass')}));
+      else if (f.id === 'auInv'){
+        if (v('pass') !== v('pass2')) throw new Error('Le due password non sono uguali.');
+        authIn(await tmApi('api/invite', {t: AU.t, pass: v('pass')}), true);
+      } else if (f.id === 'auSetup'){
+        if (v('pass') !== v('pass2')) throw new Error('Le due password non sono uguali.');
+        const j = await tmApi('api/setup', {name: v('name').trim(), user: v('user').trim().toLowerCase(), pass: v('pass')});
+        AU.claim = j.claim; AU.mode = 'claim'; AU.msg = ''; authPaint();
+      }
+    } catch (x) { auMsg(x.message); }
+    AU.busy = false; if (btn && btn.isConnected) btn.disabled = false;
+  });
+  el.addEventListener('click', e => {
+    if (e.target.closest('[data-lang]')){ const lb = $('#lngBtn'); if (lb) lb.click(); return; }
+    const b = e.target.closest('[data-au]'); if (!b) return;
+    AU.mode = b.dataset.au; AU.msg = ''; AU.inv = AU.mode === 'invite' ? AU.inv : null; authPaint();
+    const i = $('#auth input:not([hidden])'); if (i) i.focus();
+  });
+}
+// ---------- amministrazione: account, giri, sessioni e accessi (solo l'amministratore) ----------
+const AD = {tab: '', u: null, legacy: [], at: 0, busy: false, msg: '', ok: '', inv: null, conf: '', role: 'pilota', keep: null, xls: false, d: {},
+  f: {giri: {days: 30}, sessioni: {days: 30}, accessi: {days: 30}}};
+const fmtD = (ts, full) => ts ? new Date(ts).toLocaleString(LANG === 'en' ? 'en-GB' : 'it-IT', full
+  ? {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'}
+  : {day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit'}) : '–';
+// tipo di sessione del gioco: 0 test, 1-4 prove, 5-8 qualifica, 9 warm-up, 10-13 gara
+const stypeN = n => n == null ? '–' : n === 0 ? 'Test' : n <= 4 ? 'Prove' : n <= 8 ? 'Qualifica' : n === 9 ? 'Warm-up' : n <= 13 ? 'Gara' : '–';
+const ST_N = {attivo: 'Attivo', invito: 'Invito in attesa', bloccato: 'Bloccato'};
+const EV_N = {accesso: 'Accesso', uscita: 'Uscita', password: 'Password', pc: 'Programma del PC', amministrazione: 'Amministrazione',
+  amministratore: 'Amministratore confermato', 'richiesta amministratore': 'Richiesta amministratore'};
+const durN = ms => !(ms > 0) ? '–' : ms < 3600000 ? Math.round(ms / 60000) + ' min' : Math.floor(ms / 3600000) + ' h ' + String(Math.round(ms % 3600000 / 60000)).padStart(2, '0');
+// nome utente proposto dal nome: minuscole, senza accenti, spazi come punti
+const slugLogin = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, '').replace(/^[._-]+/, '').slice(0, 24);
+function adOpen(t){
+  const box = $('#adBox'); if (!box || !TM.ready) return;
+  if (!TM.me || TM.me.role !== 'admin'){ box.innerHTML = '<p class="note">' + 'Questa pagina è solo per l\'amministratore.' + '</p>'; return; }
+  if (AD.tab !== t){ AD.msg = ''; AD.ok = ''; }
+  AD.tab = t;
+  if (t === 'utenti'){ if (!AD.u || Date.now() - AD.at > 15000) adLoadUsers(); else adDrawUsers(); }
+  else adLoadData(t);
+}
+const adRedraw = () => { if (view !== 'admin') return; if (AD.tab === 'utenti') adDrawUsers(); else adDrawData(AD.tab); };
+const adMsgs = () => (AD.msg ? '<p class="tmm bad" role="alert">' + esc(AD.msg) + '</p>' : '') + (AD.ok ? '<p class="tmm good" role="status">' + esc(AD.ok) + '</p>' : '');
+const adTop = () => '<div class="adtop"><div><h2>Amministrazione</h2><small>' + 'Solo tu vedi questa pagina.' + '</small></div>' +
+  '<button type="button" class="btn" data-ad="xls"' + (AD.xls ? ' disabled' : '') + '>' + (AD.xls ? 'Preparo il file…' : 'Scarica Excel') + '</button></div>' + adMsgs();
+function adSetU(j){ AD.u = j.users; AD.legacy = j.legacy; AD.at = Date.now(); }
+async function adLoadUsers(){
+  try { adSetU(await tmGet('api/admin/users')); } catch (e) { AD.msg = e.message; }
+  adDrawUsers();
+}
+async function adDo(fn){
+  if (AD.busy) return; AD.busy = true; AD.msg = ''; AD.ok = '';
+  try { await fn(); } catch (e) { AD.msg = e.message || String(e); }
+  AD.busy = false; adRedraw();
+}
+// la scheda del link appena creato: da mandare alla persona
+function adInvCard(){
+  const i = AD.inv, link = location.origin + '/#invito=' + i.t;
+  const txt = 'Ciao' + ' ' + i.name + '! ' + 'Ecco il tuo accesso a LMU Lab.' + '\n' +
+    'Nome utente' + ': ' + i.login + '\n' +
+    'Apri il link e scegli la tua password (vale 7 giorni, una volta sola)' + ': ' + link +
+    (i.role === 'pilota' ? '\n' + 'Programma per il PC' + ': ' + tmDl() : '');
+  return '<div class="adinv" role="status"><b>' + (i.reset ? 'Link per la nuova password di' : 'Account pronto per') + ' ' + esc(i.name) + '</b>' +
+    '<small>' + 'Manda il link: la password la sceglie chi lo riceve e nessun altro la vede. Vale 7 giorni e si usa una volta.' + '</small>' +
+    '<code>' + esc(link) + '</code>' +
+    '<div class="row"><button type="button" class="btn pri" data-share="' + esc(txt) + '">Invia il link</button><button type="button" class="btn" data-copy="' + esc(link) + '">Copia il link</button></div></div>';
+}
+function adUser(u){
+  const me = u.id === TM.me.id, p = u.pilot, c = k => AD.conf === k + u.id;
+  const st = u.status === 'bloccato' ? ['Bloccato', 'r'] : u.status === 'attivo' ? ['Attivo', 'g'] : u.invite && u.invite.valid ? ['Invito in attesa', 'y'] : ['Link scaduto', 'r'];
+  let h = '<li class="adu" data-id="' + u.id + '"><div class="adh"><b>' + esc(u.name) + '</b><span class="pill">' + ROLE_N[u.role] + '</span><span class="pill ' + st[1] + '">' + st[0] + '</span>' + (me ? '<span class="pill">' + 'Tu' + '</span>' : '') + '</div>' +
+    '<small>' + 'Utente' + ' <b class="tmc1">' + esc(u.login) + '</b> · ' + (u.last_login ? 'ultimo accesso' + ' ' + tmAgo(u.last_login) : 'mai entrato') +
+    (u.status === 'invito' && u.invite && u.invite.valid ? ' · ' + 'link valido fino al' + ' ' + fmtD(u.invite.exp) : '') + '</small>';
+  if (p) h += '<small>' + (p.online ? '<b class="grn">' + 'PC acceso' + '</b>' : 'PC' + ' ' + (p.lastSeen ? "visto" + ' ' + tmAgo(p.lastSeen) : 'mai collegato')) + ' · ' + p.laps + ' ' + "giri" +
+    (u.pcs.length ? ' · ' + u.pcs.map(x => esc(x.dev)).join(', ') : '') + '</small>';
+  if (u.role === 'ingegnere'){
+    const pil = AD.u.filter(x => x.role === 'pilota');
+    h += '<div class="ads"><span class="lb2">' + 'Piloti che vede' + '</span>' + (pil.length
+      ? '<div class="adch" role="group" aria-label="' + esc('Piloti che vede') + '">' + pil.map(x => '<button type="button" data-asg="' + x.id + '" aria-pressed="' + u.assigned.includes(x.id) + '">' + esc(x.name) + '</button>').join('') + '</div>'
+      : '<small>' + 'Crea prima gli account dei piloti.' + '</small>') + '</div>';
+  }
+  if (!me && u.role !== 'admin'){
+    h += '<div class="tma">' +
+      '<button type="button" class="btn ' + (c('link') ? 'red' : '') + '" data-act="link">' + (u.pw_at ? (c('link') ? 'Conferma: nuova password' : 'Nuova password') : 'Nuovo link d\'invito') + '</button>' +
+      '<button type="button" class="btn" data-act="role">' + (u.role === 'pilota' ? 'Rendi ingegnere' : 'Rendi pilota') + '</button>' +
+      (u.status === 'bloccato' ? '<button type="button" class="btn" data-act="unblock">Sblocca</button>'
+        : '<button type="button" class="btn ' + (c('block') ? 'red' : '') + '" data-act="block">' + (c('block') ? 'Conferma: blocca' : 'Blocca') + '</button>') +
+      '<button type="button" class="btn ' + (c('delete') ? 'red' : '') + '" data-act="delete">' + (c('delete') ? 'Conferma: elimina' : 'Elimina') + '</button>' +
+      (!p && AD.legacy.length ? '<select class="adsel" data-act="legacy" aria-label="' + esc('Collega i dati del vecchio codice') + '"><option value="">' + 'Collega i dati del vecchio codice…' + '</option>' +
+        AD.legacy.map(l => '<option value="' + l.id + '">' + esc(l.name) + ' · ' + l.laps + ' ' + "giri" + '</option>').join('') + '</select>' : '') +
+      '</div>';
+    if (c('delete')) h += '<small>' + 'L\'account sparisce; i suoi giri restano tra i dati senza account.' + '</small>';
+    if (c('link') && u.pw_at) h += '<small>' + 'La password di adesso smette di valere e il telefono deve entrare di nuovo; il programma sul PC resta collegato.' + '</small>';
+  }
+  if (AD.inv && AD.inv.id === u.id && AD.inv.where === 'list') h += adInvCard();
+  return h + '</li>';
+}
+function adDrawUsers(){
+  const box = $('#adBox'); if (!box || AD.tab !== 'utenti') return;
+  // quello che si sta scrivendo nel modulo resta anche quando la pagina si aggiorna
+  const f0 = $('#adNew', box);
+  if (f0) AD.keep = {name: f0.elements.name.value, user: f0.elements.user.value, own: f0.elements.user.dataset.own || '', link: f0.elements.link ? f0.elements.link.value : ''};
+  if (!AD.u){ box.innerHTML = adTop() + '<p class="note">' + 'Carico…' + '</p>'; return; }
+  const legOpts = AD.legacy.map(l => '<option value="' + l.id + '">' + esc(l.name) + ' · ' + l.laps + ' ' + "giri" + (l.lastSeen ? ' · ' + "visto" + ' ' + tmAgo(l.lastSeen) : '') + '</option>').join('');
+  const form = '<form id="adNew" class="tmf">' +
+    '<label class="fl">Nome e cognome<input name="name" required maxlength="32" autocomplete="off"></label>' +
+    '<label class="fl">Nome utente<input name="user" required maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="mario.rossi"></label>' +
+    '<div class="tmmode" role="group" aria-label="' + esc('Ruolo') + '"><button type="button" data-role="pilota" aria-pressed="' + (AD.role === 'pilota') + '">Pilota</button><button type="button" data-role="ingegnere" aria-pressed="' + (AD.role === 'ingegnere') + '">Ingegnere</button></div>' +
+    '<p class="note" style="margin:0">' + (AD.role === 'pilota' ? 'Il pilota vede solo i suoi dati e collega il suo PC.' : 'L\'ingegnere vede i piloti che gli assegni qui sotto e può parlare con loro alla radio.') + '</p>' +
+    (AD.role === 'pilota' && AD.legacy.length ? '<label class="fl">Dati già raccolti con il vecchio codice<select name="link"><option value="">' + 'Nessuno: parte da zero' + '</option>' + legOpts + '</select></label>' : '') +
+    '<button class="btn pri" type="submit"' + (AD.busy ? ' disabled' : '') + '>Crea l\'account</button></form>';
+  const users = '<ul class="adul">' + AD.u.map(adUser).join('') + '</ul>';
+  const legacy = AD.legacy.length ? '<span class="lb2">' + 'Dati senza account' + ' (' + AD.legacy.length + ')</span>' +
+    '<p class="note" style="margin:0">' + 'Giri arrivati con il vecchio codice. Per tenerli collegali a un account; se non servono, eliminali.' + '</p>' +
+    '<ul class="adul">' + AD.legacy.map(l => '<li data-lg="' + l.id + '"><div class="adh"><b>' + esc(l.name) + '</b>' + (l.online ? '<span class="pill g">' + 'PC acceso' + '</span>' : '') + '</div>' +
+      '<small>' + l.laps + ' ' + "giri" + ' · ' + (l.lastSeen ? "visto" + ' ' + tmAgo(l.lastSeen) : 'mai collegato') + '</small>' +
+      '<div class="tma"><button type="button" class="btn ' + (AD.conf === 'lg' + l.id ? 'red' : '') + '" data-lgdel>' + (AD.conf === 'lg' + l.id ? 'Conferma: elimina con i giri' : 'Elimina') + '</button></div></li>').join('') + '</ul>' : '';
+  box.innerHTML = adTop() + '<div class="adgrid">' +
+    '<article class="tl adw"><span class="lb">Nuovo account</span>' + form + (AD.inv && AD.inv.where === 'new' ? adInvCard() : '') + '</article>' +
+    '<article class="tl adw"><span class="lb">' + 'Account' + ' (' + AD.u.length + ')</span>' + users + legacy + '</article></div>';
+  const f = $('#adNew', box);
+  if (f && AD.keep){ f.elements.name.value = AD.keep.name; f.elements.user.value = AD.keep.user; if (AD.keep.own) f.elements.user.dataset.own = '1'; if (f.elements.link) f.elements.link.value = AD.keep.link; }
+}
+function adCreate(f){
+  const v = n => (f.elements[n] ? f.elements[n].value.trim() : '');
+  return adDo(async () => {
+    const j = await tmApi('api/admin/users', {name: v('name'), user: v('user').toLowerCase(), role: AD.role, link: +v('link') || 0});
+    adSetU(j.users);
+    const u = AD.u.find(x => x.id === j.id) || {name: v('name'), login: v('user'), role: AD.role};
+    AD.inv = {id: j.id, t: j.invite, name: u.name, login: u.login, role: u.role, reset: false, where: 'new'};
+    AD.keep = null; f.reset(); delete f.elements.user.dataset.own;
+    tmLoad();
+  });
+}
+function adAct(id, act, extra){
+  return adDo(async () => {
+    const j = await tmApi('api/admin/user', Object.assign({id, act}, extra || {}));
+    const old = AD.u && AD.u.find(x => x.id === id);
+    adSetU(j.users);
+    const u = AD.u.find(x => x.id === id) || old;
+    if (j.invite && u) AD.inv = {id, t: j.invite, name: u.name, login: u.login, role: u.role, reset: !!(old && old.pw_at), where: 'list'};
+    const done = {block: 'Account bloccato: è uscito da tutti i dispositivi.', unblock: 'Account sbloccato.', delete: 'Account eliminato.', role: 'Ruolo cambiato.',
+      legacy: 'Dati del vecchio codice collegati.', assign: 'Piloti assegnati aggiornati.'};
+    AD.ok = done[act] || '';
+    tmLoad().then(() => { if (view === 'collega') tmDraw(); });
+  });
+}
+// --- giri, sessioni, accessi ---
+async function adLoadData(t){
+  const f = AD.f[t], what = t === 'giri' ? 'laps' : t === 'sessioni' ? 'sessions' : 'log';
+  const q = new URLSearchParams({what, days: String(f.days || 0)});
+  for (const k of ['pilot', 'track', 'car', 'user', 'ev']) if (f[k]) q.set(k, f[k]);
+  if (f.valid) q.set('valid', '1');
+  if (f.bad) q.set('ok', '0');
+  if (!AD.d[t]) adDrawData(t);
+  try { AD.d[t] = await tmGet('api/admin/data?' + q); AD.msg = ''; } catch (e) { AD.msg = e.message; }
+  adDrawData(t);
+}
+function adDrawData(t){
+  const box = $('#adBox'); if (!box || AD.tab !== t) return;
+  const d = AD.d[t], f = AD.f[t];
+  if (!d){ box.innerHTML = adTop() + '<p class="note">' + 'Carico…' + '</p>'; return; }
+  const sel = (k, label, opts, all) => '<label class="fl">' + label + '<select data-f="' + k + '"><option value="">' + (all || 'Tutti') + '</option>' +
+    opts.map(o => '<option value="' + esc(o[0]) + '"' + (String(f[k] || '') === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
+  const chk = (k, label) => '<label class="adck"><input type="checkbox" data-f="' + k + '"' + (f[k] ? ' checked' : '') + '>' + label + '</label>';
+  let flt = '<label class="fl">Periodo<select data-f="days">' + [[7, 'Ultimi 7 giorni'], [30, 'Ultimi 30 giorni'], [365, 'Ultimo anno'], [0, 'Tutto']]
+    .map(o => '<option value="' + o[0] + '"' + (+(f.days || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>';
+  let head = [], rows = '', label = '';
+  if (t === 'giri' || t === 'sessioni'){
+    flt += sel('pilot', 'Pilota', d.pilots.map(p => [p.id, p.name])) + sel('track', 'Pista', d.tracks.map(x => [x, x]), 'Tutte') + sel('car', 'Auto', d.cars.map(x => [x, x]), 'Tutte') + (t === 'giri' ? chk('valid', 'Solo giri validi') : '');
+  } else {
+    flt += sel('user', 'Utente', d.users.map(x => [x, x])) + sel('ev', 'Evento', d.evs.map(x => [x, EV_N[x] || x])) + chk('bad', 'Solo non riusciti');
+  }
+  if (t === 'giri'){
+    label = "giri";
+    // il migliore di ogni pista e classe, tra quelli mostrati
+    const best = {};
+    for (const l of d.rows) if (l.time > 0 && !l.invalid && !l.pit){ const k = l.track + '|' + l.cls; if (!(best[k] <= l.time)) best[k] = l.time; }
+    head = ['Data', 'Pilota', 'Pista', 'Auto', 'Classe', 'Sessione', 'Giro', 'Tempo', 'S1', 'S2', 'S3', 'Vmax', ''];
+    rows = d.rows.map(l => {
+      const s3 = l.time > 0 && l.s1 > 0 && l.s2 > 0 ? l.time - l.s1 - l.s2 : 0, b = l.time > 0 && best[l.track + '|' + l.cls] === l.time && !l.invalid && !l.pit;
+      return '<tr class="' + (b ? 'best' : l.invalid ? 'bad' : '') + '"><td>' + fmtD(l.ts) + '</td><td>' + esc(l.pilot) + '</td><td>' + esc(l.track) + '</td><td>' + esc(l.car) + '</td><td>' + esc(l.cls) + '</td><td>' + stypeN(l.stype) + '</td>' +
+        '<td class="n">' + (l.lap != null ? l.lap : '–') + '</td><td class="n">' + lt(l.time) + '</td><td class="n">' + (l.s1 > 0 ? nf(l.s1, 3) : '–') + '</td><td class="n">' + (l.s2 > 0 ? nf(l.s2, 3) : '–') + '</td><td class="n">' + (s3 > 0 ? nf(s3, 3) : '–') + '</td>' +
+        '<td class="n">' + (l.vmax > 0 ? nf(l.vmax, 0) : '–') + '</td><td>' + (l.invalid ? 'Non valido' : l.pit ? 'Box' : b ? 'Migliore' : '') + '</td></tr>';
+    }).join('');
+  } else if (t === 'sessioni'){
+    label = "sessioni";
+    head = ['Inizio', 'Pilota', 'Pista', 'Auto', 'Classe', 'Tipo', 'Giri', 'Migliore', 'Durata'];
+    rows = d.rows.map(s => '<tr><td>' + fmtD(s.started) + '</td><td>' + esc(s.pilot) + '</td><td>' + esc(s.track) + '</td><td>' + esc(s.car) + '</td><td>' + esc(s.cls) + '</td><td>' + stypeN(s.stype) + '</td>' +
+      '<td class="n">' + s.laps + '</td><td class="n">' + lt(s.best) + '</td><td class="n">' + durN(s.ended - s.started) + '</td></tr>').join('');
+  } else {
+    label = "righe";
+    head = ['Quando', 'Utente', 'Evento', 'Esito', 'Dispositivo', 'Paese', 'Dettagli'];
+    rows = d.rows.map(x => '<tr class="' + (x.ok ? '' : 'bad') + '"><td>' + fmtD(x.ts, true) + '</td><td>' + esc(x.login || '–') + '</td><td>' + esc(EV_N[x.ev] || x.ev) + '</td><td>' + (x.ok ? 'Riuscito' : 'Non riuscito') + '</td>' +
+      '<td>' + esc(x.dev || '') + '</td><td>' + esc(x.place || '') + '</td><td class="wrapc">' + esc(x.info || '') + '</td></tr>').join('');
+  }
+  const cnt = d.n + ' ' + label + (d.n > d.rows.length ? ' · ' + 'qui i' + ' ' + d.rows.length + ' ' + 'più recenti; tutti nel file Excel' : '');
+  box.innerHTML = adTop() + '<article class="tl adw"><div class="adflt">' + flt + '</div><p class="note" style="margin:0">' + cnt + '</p>' +
+    (d.rows.length ? '<div class="adtw"><table class="adt"><thead><tr>' + head.map(x => '<th>' + x + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      : '<p class="note" style="margin:0">' + 'Niente da mostrare con questi filtri.' + '</p>') + '</article>';
+}
+// --- file Excel con tutto ---
+async function adExport(){
+  if (AD.xls) return; AD.xls = true; AD.msg = ''; AD.ok = ''; adRedraw();
+  try {
+    const j = await tmGet('api/admin/export');
+    const dt = ts => ts ? fmtD(ts, true) : '', r = (v, k) => v == null || !isFinite(v) ? null : Math.round(v * k) / k;
+    const asg = {}; for (const a of j.assign) (asg[a.eng] = asg[a.eng] || []).push(a.pil);
+    const sheets = [
+      {name: 'Account', rows: [['Nome', 'Utente', 'Ruolo', 'Stato', 'Creato', 'Ultimo accesso', 'Piloti assegnati']]
+        .concat(j.users.map(u => [u.name, u.login, ROLE_N[u.role] || u.role, ST_N[u.status] || u.status, dt(u.created), dt(u.last_login), (asg[u.login] || []).join(', ')]))},
+      {name: 'Sessioni', rows: [['Inizio', 'Pilota', 'Utente', 'Pista', 'Auto', 'Classe', 'Tipo', 'Giri', 'Migliore', 'Migliore (s)']]
+        .concat(j.sessions.map(s => [dt(s.started), s.pilot, s.login || '', s.track, s.car, s.cls, stypeN(s.stype), s.laps, s.best > 0 ? lt(s.best) : '', r(s.best, 1000)]))},
+      {name: 'Giri', rows: [['Data', 'Pilota', 'Utente', 'Pista', 'Auto', 'Classe', 'Giro', 'Tempo', 'Tempo (s)', 'S1 (s)', 'S2 (s)', 'S3 (s)', 'Velocità massima (km/h)',
+        'Carburante usato (L)', 'Energia virtuale usata', 'Posizione', 'Temperatura pista (°C)', 'Pioggia', 'Valido', 'Box']]
+        .concat(j.laps.map(l => [dt(l.ts), l.pilot, l.login || '', l.track, l.car, l.cls, l.lap, l.time > 0 ? lt(l.time) : '', r(l.time, 1000), r(l.s1, 1000), r(l.s2, 1000),
+          l.time > 0 && l.s1 > 0 && l.s2 > 0 ? r(l.time - l.s1 - l.s2, 1000) : null, r(l.vmax, 1), r(l.fuel, 100), r(l.ve, 1000), l.place, r(l.track_temp, 10), r(l.rain, 100),
+          l.invalid ? 'No' : 'Sì', l.pit ? 'Sì' : '']))},
+      {name: 'Accessi', rows: [['Quando', 'Utente', 'Evento', 'Esito', 'Dispositivo', 'Paese', 'Dettagli']]
+        .concat(j.log.map(x => [dt(x.ts), x.login || '', EV_N[x.ev] || x.ev, x.ok ? 'Riuscito' : 'Non riuscito', x.dev || '', x.place || '', x.info || '']))}
+    ];
+    const blob = XL.book(sheets), name = 'LMU Lab dati ' + new Date().toISOString().slice(0, 10) + '.xlsx';
+    const file = typeof File === 'function' ? new File([blob], name, {type: blob.type}) : null;
+    // nell'app installata su iPhone il download non si apre: lì si passa dal menu Condividi
+    if (file && PWA.app() && navigator.canShare && navigator.canShare({files: [file]})) await navigator.share({files: [file], title: name});
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; D.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+    AD.ok = 'File pronto' + ': ' + name;
+  } catch (e) { if (!e || e.name !== 'AbortError') AD.msg = (e && e.message) || String(e); }
+  AD.xls = false; adRedraw();
+}
+function adBind(){
+  const box = $('#adBox'); if (!box) return;
+  box.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'adNew') adCreate(e.target); });
+  box.addEventListener('input', e => {
+    const i = e.target, f = i.form; if (!f || f.id !== 'adNew') return;
+    if (i.name === 'name' && !f.elements.user.dataset.own) f.elements.user.value = slugLogin(i.value);
+    if (i.name === 'user'){ if (i.value) i.dataset.own = '1'; else delete i.dataset.own; }
+  });
+  box.addEventListener('change', e => {
+    const s = e.target;
+    if (s.dataset.f){ AD.f[AD.tab][s.dataset.f] = s.type === 'checkbox' ? s.checked : s.value; adLoadData(AD.tab); return; }
+    if (s.dataset.act === 'legacy' && s.value){ const li = s.closest('[data-id]'); if (li) adAct(+li.dataset.id, 'legacy', {pilot: +s.value}); }
+  });
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ad === 'xls') return adExport();
     if (b.dataset.share != null){
       const txt = b.dataset.share;
       if (navigator.share){ navigator.share({title: 'LMU Lab', text: txt}).catch(() => {}); return; }
@@ -1366,26 +1741,103 @@ function tmBind(){
       return;
     }
     if (b.dataset.copy != null){ tmCopy(b.dataset.copy, () => { b.textContent = 'Copiato'; }); return; }
-    if (b.id === 'tmNewG') return tmDo(async () => { const j = await tmApi('api/garage'); TM.code = j.code; TM.owner = j.owner; TM.own = true; TM.drv = []; TM.mode = 'ingegnere'; tmSave(); rlEnsure(); });
-    if (b.id === 'tmOut'){
-      if (!TM.out){ TM.out = 1; tmDraw(); setTimeout(() => { if (TM.out){ TM.out = 0; tmDraw(); } }, 5000); return; }
-      TM.out = 0; TM.code = ''; TM.owner = ''; TM.own = false; TM.drv = []; prefs.pid = 0; save(); tmSave(); rlStop(); tmDraw(); return;
+    if (b.dataset.role){ AD.role = b.dataset.role; adDrawUsers(); return; }
+    const conf = k => {
+      if (AD.conf === k) { AD.conf = ''; return true; }
+      AD.conf = k; adDrawUsers(); setTimeout(() => { if (AD.conf === k){ AD.conf = ''; adDrawUsers(); } }, 5000); return false;
+    };
+    const lg = b.closest('[data-lg]');
+    if (lg && b.hasAttribute('data-lgdel')){
+      const id = +lg.dataset.lg; if (!conf('lg' + id)) return;
+      return adDo(async () => { adSetU((await tmApi('api/admin/legacy', {id})).users); AD.ok = 'Dati eliminati.'; tmLoad(); });
     }
-    if (b.id === 'tmNewC'){
-      if (!TM.nc){ TM.nc = 1; tmDraw(); setTimeout(() => { if (TM.nc){ TM.nc = 0; tmDraw(); } }, 6000); return; }
-      TM.nc = 0; return tmDo(async () => { const j = await tmApi('api/garage/code', {code: TM.code, owner: TM.owner}); TM.code = j.code; tmSave(); TM.ok = 'Nuovo codice pronto: mandalo ai piloti.'; });
+    const li = b.closest('[data-id]'); if (!li || !AD.u) return;
+    const id = +li.dataset.id, u = AD.u.find(x => x.id === id); if (!u) return;
+    if (b.dataset.asg){
+      const set = new Set(u.assigned), x = +b.dataset.asg;
+      if (set.has(x)) set.delete(x); else set.add(x);
+      return adAct(id, 'assign', {pilots: [...set]});
     }
-    const id = +b.dataset.id, act = b.dataset.act; if (act !== 'del') return;
-    const d = TM.drv.find(x => x.id === id); if (!d) return;
-    if (TM.del !== id){ TM.del = id; tmDraw(); setTimeout(() => { if (TM.del === id){ TM.del = -1; tmDraw(); } }, 5000); return; }
-    TM.del = -1; return tmDo(async () => {
-      const r = await fetch('api/pilots/' + id, {method: 'DELETE', headers: {'content-type': 'application/json'}, body: JSON.stringify({code: TM.code, owner: TM.owner})});
-      if (!r.ok) throw new Error('Il server non risponde (' + r.status + ').');
-      TM.ok = d.name + ' ' + 'tolto, con i suoi giri.'; await tmLoad(); rlEnsure();
-    });
+    const act = b.dataset.act; if (!act) return;
+    if ((act === 'block' || act === 'delete' || (act === 'link' && u.pw_at)) && !conf(act + id)) return;
+    AD.conf = '';
+    adAct(id, act, act === 'role' ? {role: u.role === 'pilota' ? 'ingegnere' : 'pilota'} : null);
   });
 }
-// ---------- diretta: i dati veri di LMU che il programma del PC manda al sito, per chi ha il codice ----------
+
+// ---------- file Excel (.xlsx) fatto qui, senza librerie: un archivio zip con i fogli in XML ----------
+const XL = (() => {
+  const enc = new TextEncoder();
+  let crcT = null;
+  const crc32 = u => {
+    if (!crcT){ crcT = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; } }
+    let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = crcT[(c ^ u[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  };
+  // zip senza compressione: Excel e le altre app lo aprono senza problemi
+  function zip(files){
+    const parts = [], cen = []; let off = 0;
+    const dt = new Date(), dosT = (dt.getHours() << 11) | (dt.getMinutes() << 5) | (dt.getSeconds() >> 1), dosD = ((dt.getFullYear() - 1980) << 9) | ((dt.getMonth() + 1) << 5) | dt.getDate();
+    for (const f of files){
+      const nm = enc.encode(f.name), d = f.data, c = crc32(d);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dosT, true); h.setUint16(12, dosD, true);
+      h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+      parts.push(new Uint8Array(h.buffer), nm, d);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, dosT, true); ch.setUint16(14, dosD, true);
+      ch.setUint32(16, c, true); ch.setUint32(20, d.length, true); ch.setUint32(24, d.length, true); ch.setUint16(28, nm.length, true);
+      ch.setUint16(30, 0, true); ch.setUint16(32, 0, true); ch.setUint16(34, 0, true); ch.setUint16(36, 0, true); ch.setUint32(38, 0, true); ch.setUint32(42, off, true);
+      cen.push(new Uint8Array(ch.buffer), nm);
+      off += 30 + nm.length + d.length;
+    }
+    const cs = cen.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  const x = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const col = i => { let s = ''; i++; while (i > 0){ const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  function sheet(rows){
+    const w = rows[0].map((h, ci) => Math.min(48, Math.max(8, ...rows.slice(0, 300).map(r => r[ci] == null ? 0 : String(r[ci]).length)) + 2));
+    let o = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      '<cols>' + w.map((v, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + v + '" customWidth="1"/>').join('') + '</cols><sheetData>';
+    rows.forEach((r, ri) => {
+      o += '<row r="' + (ri + 1) + '">';
+      r.forEach((v, ci) => {
+        if (v == null || v === '') return;
+        const ref = col(ci) + (ri + 1), st = ri === 0 ? ' s="1"' : '';
+        o += typeof v === 'number' && isFinite(v) ? '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>'
+          : '<c r="' + ref + '" t="inlineStr"' + st + '><is><t xml:space="preserve">' + x(v) + '</t></is></c>';
+      });
+      o += '</row>';
+    });
+    return o + '</sheetData>' + (rows.length > 1 ? '<autoFilter ref="A1:' + col(rows[0].length - 1) + rows.length + '"/>' : '') + '</worksheet>';
+  }
+  function book(sheets){
+    const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const ct = X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>';
+    const rels = X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    const wb = X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+      sheets.map((s, i) => '<sheet name="' + x(s.name.slice(0, 31)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>';
+    const wbr = X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') +
+      '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+    const sty = X + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+      '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    const files = [{name: '[Content_Types].xml', data: enc.encode(ct)}, {name: '_rels/.rels', data: enc.encode(rels)}, {name: 'xl/workbook.xml', data: enc.encode(wb)},
+      {name: 'xl/_rels/workbook.xml.rels', data: enc.encode(wbr)}, {name: 'xl/styles.xml', data: enc.encode(sty)}];
+    sheets.forEach((s, i) => files.push({name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: enc.encode(sheet(s.rows))}));
+    return zip(files);
+  }
+  return {book};
+})();
+// ---------- diretta: i dati veri di LMU che il programma del PC manda al sito, per chi può vederli ----------
 // Usa lo stesso collegamento delle altre pagine (RL): il pilota scelto qui è quello di tutto il sito.
 const DR = {open: false};
 const dv = v => typeof v === 'number' && isFinite(v);
@@ -1394,8 +1846,8 @@ function drOpen(){
   DR.open = true;
   if (!TM.ready){ drMsg('Mi collego al server…'); return; }
   if (!TM.on){ $('#drSel').innerHTML = ''; drMsg('La diretta funziona dal sito di LMU Lab, con il server acceso.'); return; }
-  if (!TM.code){ $('#drSel').innerHTML = ''; drMsgH('Per vedere la diretta scrivi il codice nella pagina <a href="#collega">Pilota e ingegnere</a>.'); return; }
-  if (!TM.drv.length){ $('#drSel').innerHTML = ''; drMsg('Nessun pilota ancora: appena un pilota scrive il codice nel programma, compare qui.'); return; }
+  if (!TM.code){ $('#drSel').innerHTML = ''; drMsg('Entra con il tuo utente per vedere la diretta.'); return; }
+  if (!TM.drv.length){ $('#drSel').innerHTML = ''; const n = tmNone(); drMsgH('<b>' + n[0] + '</b> ' + n[1]); return; }
   rlEnsure();
   drChips(); drDraw();
 }
@@ -1510,13 +1962,13 @@ function rlConnect(){
   rlClose();
   if (!rlOn() || !RL.pid) return;
   let ws;
-  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/view?c=' + encodeURIComponent(TM.code) + '&p=' + RL.pid); } catch (e) { return; }
+  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/view?p=' + RL.pid); } catch (e) { return; }
   RL.ws = ws; RL.got = false;
   ws.onmessage = e => { if (RL.ws !== ws) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } rlMsg(m); };
   ws.onclose = async () => {
     if (RL.ws !== ws) return;
     RL.ws = null; RL.online = false; R = null; rlPaint();
-    // senza risposta: forse il codice è cambiato o il pilota è stato tolto
+    // senza risposta: forse l'accesso è finito o il pilota non si può più vedere
     if (!RL.got){ await tmLoad(); if (!TM.code){ rlStop(); return; } if (!TM.drv.some(d => d.id === RL.pid)){ RL.manual = false; RL.pid = rlPick(); rlReset(); } }
     if (view === 'diretta') drOpen();
     RL.timer = setTimeout(() => { RL.timer = 0; rlConnect(); }, RL.wait); RL.wait = Math.min(RL.wait * 2, 20000);
@@ -1643,7 +2095,7 @@ function rlTrack(name){
   if (TC['g:' + name]){ RL.track = name; return; }
   if (RL.trackWant === name && Date.now() - RL.trackMiss < 15000) return;
   RL.trackBusy = true; RL.trackWant = name;
-  tmApi('api/track', {code: TM.code, name}).then(j => {
+  tmApi('api/track', {name}).then(j => {
     if (trackFromPts(name, j.len, j.step || 10, j.p || [])){ RL.track = name; rlBuild(); }
     else RL.trackMiss = Date.now();
   }).catch(() => { RL.trackMiss = Date.now(); }).then(() => { RL.trackBusy = false; });
@@ -1654,7 +2106,7 @@ function rlLaps(){
   if (RL.lapsBusy){ RL.lapsAgain = true; return; }
   const pid = RL.pid;
   RL.lapsBusy = true; RL.lapsAgain = false; RL.lapsFor = pid + '|' + (RL.s ? RL.s.track : '') + '|' + (RL.s ? RL.s.lapsCount : '');
-  tmApi('api/laps', {code: TM.code, p: pid}).then(rows => {
+  tmApi('api/laps', {p: pid}).then(rows => {
     if (pid !== RL.pid) return;
     RL.laps = Array.isArray(rows) ? rows : []; UI.lapsDirty = true;
     if (R && view === 'analisi') drawAnalisi();
@@ -1699,7 +2151,7 @@ function lapProf(lap, done){
   if (RL.prof[key] === false) return null;
   if (!RL.profBusy[key]){
     RL.profBusy[key] = 1;
-    tmApi('api/trace', {code: TM.code, id: lap.id}).then(j => {
+    tmApi('api/trace', {id: lap.id}).then(j => {
       const tr = JSON.parse(j.data);
       if (!tr || !tr.d || tr.d.length < 20){ RL.prof[key] = false; return; }
       RL.prof[key] = profFromTrace(T, tr, lap);
@@ -1895,8 +2347,8 @@ function rlPaint(){
   const p = TM.drv.find(d => d.id === RL.pid);
   if (!TM.ready){ t = 'Mi collego al server…'; h = ''; }
   else if (!TM.on){ t = 'Qui arrivano i dati veri di LMU.'; h = 'Apri il sito di LMU Lab con il server acceso per vederli.'; }
-  else if (!TM.code){ t = 'Nessun dato: serve il codice.'; h = 'Vai su <a href="#collega">Pilota e ingegnere</a>: l\'ingegnere crea il codice, il pilota lo scrive nel programma sul PC.'; }
-  else if (!TM.drv.length){ t = 'Nessun pilota collegato con questo codice.'; h = 'Il pilota apre LMU Ingegnere sul PC, preme «Collega» e scrive il codice' + ': <b class="m">' + esc(TM.code) + '</b>.'; }
+  else if (!TM.code){ t = 'Nessun dato: entra con il tuo utente.'; h = ''; }
+  else if (!TM.drv.length){ const n = tmNone(); t = n[0]; h = n[1]; }
   else if (!RL.got){ t = (p ? p.name + ' · ' : '') + 'Mi collego alla diretta…'; h = ''; }
   else if (!RL.online){ t = (p ? p.name + ': ' : '') + 'il programma sul PC non è acceso.'; h = 'Appena il pilota apre LMU Ingegnere, qui arrivano i suoi dati.' + (TM.drv.length > 1 ? ' ' + 'Per guardare un altro pilota vai su <a href="#diretta">Diretta dei piloti</a>.' : ''); }
   else if (!RL.s || !RL.s.connected){ t = (p ? p.name + ': ' : '') + 'programma acceso, in attesa del gioco.'; h = 'Appena il pilota entra in pista in LMU, qui arrivano i dati.'; }
@@ -2326,7 +2778,7 @@ function buildLine3D(){
 // ---------- analisi dei giri veri: grafici, curve, settori e micro errori ----------
 const AN = {a: '', b: '', opts: [], cache: {}, d: null, cur: -1};
 const lapById = id => RL.laps.find(l => 'L' + l.id === id);
-// i giri da confrontare: quelli del pilota guardato (con la traccia) e il migliore di ogni altro pilota con lo stesso codice
+// i giri da confrontare: quelli del pilota guardato (con la traccia) e il migliore di ogni altro pilota che si può vedere
 function lapOpts(){
   const o = [], me = TM.drv.find(d => d.id === RL.pid), myName = me ? me.name : R.you.drv, trk = R.s.track, t0 = Date.now() - (R.s.et || 0) * 1000 - 90000;
   const when = l => l.ts >= t0 ? '' : ' · ' + tmAgo(l.ts);
@@ -2478,7 +2930,7 @@ function stratDefaults(){
   return {h, lap, cons: +cons.toFixed(2), pit: 25, ref: 32, tyre: 13};
 }
 function updStratNow(){
-  if (!R){ $('#sNowT').textContent = 'Nessun pilota in pista'; $('#sNow').innerHTML = '<p class="note" style="margin:0">' + 'I numeri di adesso arrivano quando un pilota con il tuo codice è in pista.' + '</p>'; return; }
+  if (!R){ $('#sNowT').textContent = 'Nessun pilota in pista'; $('#sNow').innerHTML = '<p class="note" style="margin:0">' + 'I numeri di adesso arrivano quando uno dei tuoi piloti è in pista.' + '</p>'; return; }
   const s = R.s, S = s.strategy || {}, E = energyNow(s), c = R.you;
   $('#sNowT').textContent = '#' + c.num + ' ' + c.drv + ' · giro ' + (s.lap + 1);
   const tiles = [[E.ve ? 'Energia adesso' : 'Carburante adesso', E.ve ? Math.round(s.ve) + '%' : nf(s.fuel, 1) + ' L', E.lapsE === E.lapsE ? nf(E.lapsE, 1) + ' giri con quello che resta' : 'serve un giro per il consumo'],
@@ -2487,16 +2939,16 @@ function updStratNow(){
     ['Da aggiungere fino alla fine', S.fuelToAdd > 0 ? nf(S.fuelToAdd, 1) + ' L' : '–', 'di carburante'], ['Tempo che resta', s.remaining > 0 ? hms(s.remaining) : '–', s.track]];
   $('#sNow').innerHTML = tiles.map(r => '<article class="tl"><span class="lb">' + r[0] + '</span><b class="big">' + r[1] + '</b><span class="lb2">' + esc(r[2]) + '</span></article>').join('');
 }
-// ---------- squadra: i piloti con lo stesso codice ----------
+// ---------- squadra: i piloti che si possono vedere ----------
 const SQ = {laps: {}, at: 0, busy: false};
 function sqLoad(){
   if (SQ.busy || !TM.code || Date.now() - SQ.at < 30000) return;
   SQ.busy = true; SQ.at = Date.now();
-  Promise.all(TM.drv.map(d => tmApi('api/laps', {code: TM.code, p: d.id}).then(r => { SQ.laps[d.id] = r || []; }).catch(() => {}))).then(() => { SQ.busy = false; if (view === 'squadra') drawSquad(); if (R && view === 'analisi') drawAnalisi(); if (R && view === 'traiettorie' && G3 && G3.cmp.on) setCmp(true); });
+  Promise.all(TM.drv.map(d => tmApi('api/laps', {p: d.id}).then(r => { SQ.laps[d.id] = r || []; }).catch(() => {}))).then(() => { SQ.busy = false; if (view === 'squadra') drawSquad(); if (R && view === 'analisi') drawAnalisi(); if (R && view === 'traiettorie' && G3 && G3.cmp.on) setCmp(true); });
 }
 function drawSquad(){
   sqLoad();
-  $('#qSub').textContent = TM.code ? 'I piloti collegati con il codice ' + TM.code + ' e i loro tempi.' : 'Scrivi il codice nella pagina Pilota e ingegnere per vedere i piloti.';
+  $('#qSub').textContent = TM.code ? 'I piloti che puoi vedere e i loro tempi.' : 'Entra con il tuo utente per vedere i piloti.';
   $('#qOn').textContent = TM.drv.filter(d => d.online).length + ' online su ' + TM.drv.length;
   $('#qDrv').innerHTML = TM.drv.map(d => { const L = d.live, st = L && L.connected ? ['In pista · ' + (L.track || ''), 'on', 'In pista'] : d.online ? ['Programma acceso, in attesa del gioco', 'on', 'Online'] : ['Ultima volta: ' + tmAgo(d.lastSeen), '', 'Offline']; return '<a class="dr ' + st[1] + (d.id === RL.pid ? ' sel' : '') + '" href="#live-pilota" data-sq="' + d.id + '"><div class="av">' + esc(String(d.name).slice(0, 2).toUpperCase()) + '</div><div><b>' + esc(d.name) + '</b><small>' + esc(st[0]) + '</small></div><span class="st ' + st[1] + '">' + st[2] + '</span></a>'; }).join('') || '<p class="note">Nessun pilota ancora.</p>';
   // classifica interna: migliore di ognuno sulla pista e nella classe scelte
@@ -2551,7 +3003,7 @@ function rqPaint(){
   for (const box of $$('[data-rqbox]')){
     const lb = $('.rqlb', box); if (lb) lb.textContent = p ? 'Parla con' + ' ' + p.name : 'Parla al pilota';
     $$('button, input', box).forEach(el => { el.disabled = !on; });
-    const st = $('.rqs', box); if (!on && !st.dataset.keep) st.textContent = !TM.code ? 'Serve il codice per parlare con i piloti.' : !p ? 'Scegli un pilota.' : 'Il programma del pilota non è acceso.';
+    const st = $('.rqs', box); if (!on && !st.dataset.keep) st.textContent = !TM.code ? 'Entra con il tuo utente per parlare con i piloti.' : !p ? 'Scegli un pilota.' : 'Il programma del pilota non è acceso.';
   }
 }
 function rqStatus(t, cls, keep){ for (const st of $$('[data-rqbox] .rqs')){ st.className = 'rqs' + (cls ? ' ' + cls : ''); st.textContent = t; if (keep) st.dataset.keep = '1'; else delete st.dataset.keep; } }
@@ -2560,7 +3012,7 @@ async function rqSend(text, box){
   const p = TM.drv.find(d => d.id === RL.pid), name = p ? p.name : '';
   RQS.busy = true; rqStatus('Invio a' + ' ' + name + '…', '', true);
   try {
-    const j = await tmApi('api/radio', {code: TM.code, p: RL.pid, text, lang: LANG});
+    const j = await tmApi('api/radio', {p: RL.pid, text, lang: LANG});
     clearTimeout(RQS.tm);
     // la conferma del PC può arrivare prima della risposta del server
     if (RQS.ok.has(j.id)){ rqDone(); return true; }
@@ -2634,33 +3086,7 @@ function ghostMap(){
   el.style.display = '';
   el.setAttribute('transform', 'translate(' + (p.x * MP.s + MP.ox).toFixed(1) + ',' + (p.z * MP.s + MP.oy).toFixed(1) + ')');
 }
-// ---------- link d'invito e app da installare ----------
-// Link d'invito: https://…/#c=CODICE apre il sito già collegato a quel codice; poi il codice sparisce dall'indirizzo.
-const INV = (() => {
-  const m = /^#c=([A-Za-z0-9-]{3,14})$/.exec(location.hash || ''); if (!m) return '';
-  try { history.replaceState(null, '', location.pathname + location.search + '#collega'); } catch (e) {}
-  return m[1].toUpperCase();
-})();
-const tmLink = code => location.origin + '/#c=' + encodeURIComponent(code);
-// la chiave da ingegnere di ogni codice usato su questo dispositivo: chi apre un altro codice e poi torna non perde i comandi
-const tmOwners = () => { try { return JSON.parse(localStorage.getItem('lmulab.own') || '{}') || {}; } catch (e) { return {}; } };
-function tmOwnSave(){
-  if (!TM.code || !TM.owner) return;
-  try { const o = tmOwners(); delete o[TM.code]; o[TM.code] = TM.owner; const k = Object.keys(o); while (k.length > 8) delete o[k.shift()]; localStorage.setItem('lmulab.own', JSON.stringify(o)); } catch (e) {}
-}
-// apre il codice del link al posto di quello salvato; vero se ci è riuscito
-async function tmInvOpen(g){
-  if (!INV || INV === String(g.code || '').toUpperCase()) return false;
-  const pm = TM.mode, po = TM.owner;
-  TM.owner = tmOwners()[INV] || ''; TM.mode = TM.owner ? 'ingegnere' : 'pilota';
-  let ok = false; try { ok = await tmOpen(INV); } catch (e) {}
-  if (ok) return true;
-  TM.mode = pm; TM.owner = po; TM.msg = 'Il codice del link non vale più: chiedi quello nuovo all\'ingegnere.';
-  try { if (g.code) localStorage.setItem('lmulab.g', JSON.stringify(g)); } catch (e) {}
-  return false;
-}
-// arrivati dal link: se qualcuno sta guidando si va dritti alla diretta
-function tmInvGo(){ if (INV && TM.code === INV && TM.drv.some(d => d.online)) location.hash = '#diretta'; }
+// ---------- app da installare ----------
 // App: il sito si mette sulla schermata Home e si apre a tutto schermo, come un'app
 const PWA = {ev: null,
   ios: /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),

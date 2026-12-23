@@ -56,13 +56,13 @@ function rlConnect(){
   rlClose();
   if (!rlOn() || !RL.pid) return;
   let ws;
-  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/view?c=' + encodeURIComponent(TM.code) + '&p=' + RL.pid); } catch (e) { return; }
+  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/view?p=' + RL.pid); } catch (e) { return; }
   RL.ws = ws; RL.got = false;
   ws.onmessage = e => { if (RL.ws !== ws) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } rlMsg(m); };
   ws.onclose = async () => {
     if (RL.ws !== ws) return;
     RL.ws = null; RL.online = false; R = null; rlPaint();
-    // senza risposta: forse il codice è cambiato o il pilota è stato tolto
+    // senza risposta: forse l'accesso è finito o il pilota non si può più vedere
     if (!RL.got){ await tmLoad(); if (!TM.code){ rlStop(); return; } if (!TM.drv.some(d => d.id === RL.pid)){ RL.manual = false; RL.pid = rlPick(); rlReset(); } }
     if (view === 'diretta') drOpen();
     RL.timer = setTimeout(() => { RL.timer = 0; rlConnect(); }, RL.wait); RL.wait = Math.min(RL.wait * 2, 20000);
@@ -189,7 +189,7 @@ function rlTrack(name){
   if (TC['g:' + name]){ RL.track = name; return; }
   if (RL.trackWant === name && Date.now() - RL.trackMiss < 15000) return;
   RL.trackBusy = true; RL.trackWant = name;
-  tmApi('api/track', {code: TM.code, name}).then(j => {
+  tmApi('api/track', {name}).then(j => {
     if (trackFromPts(name, j.len, j.step || 10, j.p || [])){ RL.track = name; rlBuild(); }
     else RL.trackMiss = Date.now();
   }).catch(() => { RL.trackMiss = Date.now(); }).then(() => { RL.trackBusy = false; });
@@ -200,7 +200,7 @@ function rlLaps(){
   if (RL.lapsBusy){ RL.lapsAgain = true; return; }
   const pid = RL.pid;
   RL.lapsBusy = true; RL.lapsAgain = false; RL.lapsFor = pid + '|' + (RL.s ? RL.s.track : '') + '|' + (RL.s ? RL.s.lapsCount : '');
-  tmApi('api/laps', {code: TM.code, p: pid}).then(rows => {
+  tmApi('api/laps', {p: pid}).then(rows => {
     if (pid !== RL.pid) return;
     RL.laps = Array.isArray(rows) ? rows : []; UI.lapsDirty = true;
     if (R && view === 'analisi') drawAnalisi();
@@ -245,7 +245,7 @@ function lapProf(lap, done){
   if (RL.prof[key] === false) return null;
   if (!RL.profBusy[key]){
     RL.profBusy[key] = 1;
-    tmApi('api/trace', {code: TM.code, id: lap.id}).then(j => {
+    tmApi('api/trace', {id: lap.id}).then(j => {
       const tr = JSON.parse(j.data);
       if (!tr || !tr.d || tr.d.length < 20){ RL.prof[key] = false; return; }
       RL.prof[key] = profFromTrace(T, tr, lap);
@@ -441,8 +441,8 @@ function rlPaint(){
   const p = TM.drv.find(d => d.id === RL.pid);
   if (!TM.ready){ t = 'Mi collego al server…'; h = ''; }
   else if (!TM.on){ t = 'Qui arrivano i dati veri di LMU.'; h = 'Apri il sito di LMU Lab con il server acceso per vederli.'; }
-  else if (!TM.code){ t = 'Nessun dato: serve il codice.'; h = 'Vai su <a href="#collega">Pilota e ingegnere</a>: l\'ingegnere crea il codice, il pilota lo scrive nel programma sul PC.'; }
-  else if (!TM.drv.length){ t = 'Nessun pilota collegato con questo codice.'; h = 'Il pilota apre LMU Ingegnere sul PC, preme «Collega» e scrive il codice' + ': <b class="m">' + esc(TM.code) + '</b>.'; }
+  else if (!TM.code){ t = 'Nessun dato: entra con il tuo utente.'; h = ''; }
+  else if (!TM.drv.length){ const n = tmNone(); t = n[0]; h = n[1]; }
   else if (!RL.got){ t = (p ? p.name + ' · ' : '') + 'Mi collego alla diretta…'; h = ''; }
   else if (!RL.online){ t = (p ? p.name + ': ' : '') + 'il programma sul PC non è acceso.'; h = 'Appena il pilota apre LMU Ingegnere, qui arrivano i suoi dati.' + (TM.drv.length > 1 ? ' ' + 'Per guardare un altro pilota vai su <a href="#diretta">Diretta dei piloti</a>.' : ''); }
   else if (!RL.s || !RL.s.connected){ t = (p ? p.name + ': ' : '') + 'programma acceso, in attesa del gioco.'; h = 'Appena il pilota entra in pista in LMU, qui arrivano i dati.'; }
